@@ -9,13 +9,14 @@ import { Carousel } from './carousel';
 import { Editors, ExportButton, ImportConfirmation, type EditorState } from './editors';
 import { PlayerModal } from './player-modal';
 import { Errors } from './editor-fields';
-import { downloadJson } from '@/lib/config-storage';
+import { downloadJson, importLegacyConfig } from '@/lib/config-storage';
 
 export function Portfolio() {
-  const { config: saved, effective: config, ready, admin, status, logout, recovery, reset, previewKind } = useSite();
+  const { config: saved, effective: config, ready, admin, signedIn, status, logout, reset, previewKind, source, loadError, authMessage, loading, saving, snapshot, reload, setPreview, recoveryDraft, setRecoveryDraft, editorEpoch, review } = useSite();
   const [page, setPage] = useState<PageId>('work'), [editor, setEditor] = useState<EditorState | null>(null), [playing, setPlaying] = useState<Film | null>(null), [error, setError] = useState<unknown>();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const editing = admin && previewKind !== 'import';
+  const editing = admin && !loading && source === 'database' && previewKind !== 'import';
+  useEffect(() => { setEditor(current => current?.type === 'login' ? current : null); }, [admin, editorEpoch]);
   useEffect(() => {
     const route = () => { const value = location.hash.slice(1); setPage(PAGE_IDS.includes(value as PageId) ? value as PageId : 'work'); setPlaying(null); window.scrollTo(0, 0); };
     route(); window.addEventListener('hashchange', route); return () => window.removeEventListener('hashchange', route);
@@ -33,10 +34,12 @@ export function Portfolio() {
   const featured = visible(config.pages.work.grid.featured), small = config.pages.work.grid.small.map(visible).filter((v): v is Film => !!v);
   const theme = Object.fromEntries(Object.entries(config.theme).map(([key, value]) => [`--${key}`, value])) as CSSProperties;
   const editText = (label: string, path: (string | number)[], value: string, child: React.ReactNode, multiline = false, className = '') => <Editable admin={editing} label={label} path={path} value={value} onEdit={textEdit} multiline={multiline} className={className}>{child}</Editable>;
-  function restore() { if (!confirm('현재 브라우저의 수정 내용을 기본 설정으로 복원할까요? 필요한 JSON은 먼저 내보내세요.')) return; try { reset(); setError(undefined); } catch (e) { setError(e); } }
+  async function restore() { if (!confirm('프로젝트 기본 설정을 DB에 저장할까요? 모든 방문자에게 적용됩니다. 필요한 현재 설정은 먼저 JSON으로 내보내세요.')) return; try { await reset(); setError(undefined); } catch (e) { setError(e); } }
   return <div className={`site-shell ${editing ? 'admin-mode' : ''}`} style={theme}>
-    {admin && <div className="admin-toolbar" role="region" aria-label="관리자 도구"><div className="toolbar-status"><strong>관리자 모드</strong><span role="status">{status}</span></div><div className="toolbar-actions"><button className="toolbar-button" disabled={previewKind === 'import'} onClick={() => setEditor({ type: 'color' })}>배경색</button><ExportButton /><button className="toolbar-button" disabled={previewKind === 'import'} onClick={() => setEditor({ type: 'import' })}>JSON 불러오기</button><button className="toolbar-button" disabled={previewKind === 'import'} onClick={restore}>기본 설정 복원</button><button className="toolbar-button" onClick={() => { try { logout(); setEditor(null); setError(undefined); } catch (e) { setError(e); } }}>로그아웃</button></div><p className="storage-scope">편집 결과는 현재 브라우저와 사이트 주소에 저장됩니다.</p></div>}
-    {recovery && <div className="recovery-banner" role="alert"><p>{recovery.message}</p>{recovery.raw !== undefined && <button className="toolbar-button" onClick={() => downloadJson(recovery.raw!, 'site-config-recovery.json')}>보존된 저장 데이터 다운로드</button>}<p>정상 JSON 불러오기 또는 관리자 모드의 기본 설정 복원으로 복구할 수 있습니다.</p></div>}
+    {admin && <div className="admin-toolbar" role="region" aria-label="관리자 도구"><div className="toolbar-status"><strong>관리자 모드</strong><span role="status">{status}</span></div><div className="toolbar-actions"><button className="toolbar-button" disabled={previewKind === 'import' || saving || source !== 'database'} onClick={() => setEditor({ type: 'color' })}>배경색</button><ExportButton /><button className="toolbar-button" disabled={previewKind === 'import' || saving} onClick={() => setEditor({ type: 'import' })}>JSON 불러오기</button><button className="toolbar-button" disabled={!!previewKind || saving} onClick={() => { try { setPreview(importLegacyConfig()); setError(undefined); } catch (e) { setError(e); } }}>기존 브라우저 설정 가져오기</button><button className="toolbar-button" disabled={previewKind === 'import' || saving} onClick={() => void restore()}>{source === 'empty' ? '기본 설정 DB 등록' : '기본 설정 복원'}</button>{recoveryDraft && <button className="toolbar-button" onClick={() => downloadJson(JSON.stringify(recoveryDraft, null, 2), 'site-config-unsaved-draft.json')}>보관한 초안 다운로드</button>}<button className="toolbar-button" disabled={saving} onClick={async () => { if ((previewKind || recoveryDraft) && !confirm('저장하지 않은 내용은 이 탭의 메모리에 보관하고 로그아웃할까요? 탭을 닫기 전 초안을 다운로드하세요.')) return; try { await logout(); setEditor(null); setError(undefined); } catch (e) { setError(e); } }}>로그아웃</button></div><p className="storage-scope">Supabase DB에 저장한 내용은 다른 방문자의 새 접속과 새로고침에도 적용됩니다. DB 버전 {snapshot?.revision}.</p></div>}
+    {loading && <div className="db-loading" role="status">DB 설정을 불러오는 중… 표시 중인 기본 화면은 아직 DB 조회 결과가 아닙니다.</div>}
+    {!loading && source !== 'database' && <div className="recovery-banner" role="alert"><p>{source === 'empty' ? 'DB의 config가 NULL입니다. 프로젝트 기본 화면을 표시합니다. 지정된 관리자가 초기 설정을 등록해야 합니다.' : source === 'invalid' ? 'DB 설정이 현재 JSON 스키마와 맞지 않습니다. 기본 화면을 표시하며 DB 원본은 변경하지 않았습니다.' : loadError?.message || 'DB 설정을 확인하지 못했습니다.'}</p>{snapshot?.kind === 'invalid' && <ul>{snapshot.issues.map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}</ul>}<button className="toolbar-button" disabled={saving} onClick={() => void reload()}>DB 설정 다시 조회</button></div>}
+    {authMessage && !admin && <div className="auth-notice" role="status">{authMessage}</div>}
     {!!error && <div className="toolbar-error"><Errors error={error} /></div>}
     <header className="site-header">{editText('브랜드', ['site', 'brand'], config.site.brand, <a className="brand" href={`#${config.site.brandPage}`}>{config.site.brand}</a>, false, 'brand-editable')}
       <nav className="site-nav" aria-label="메인 메뉴">{[...config.navigation].filter(n => n.visible).sort((a, b) => a.order - b.order).map(n => {
@@ -64,8 +67,9 @@ export function Portfolio() {
         {editing && <button className="admin-button page-edit" onClick={() => setEditor({ type: 'page', pageId: page })}>{page === 'about' ? '프로필 이미지 편집' : page === 'reel' ? '쇼릴 연결 편집' : '연락처 · 링크 편집'}</button>}
       </section>}
     </main>
-    <footer className="site-footer">{!admin && <button className="login-trigger" disabled={!ready} onClick={() => setEditor({ type: 'login' })}>관리자 로그인</button>}{admin && <p>이 브라우저에서만 편집 · 저장</p>}</footer>
-    {editor && <Editors key={JSON.stringify(editor)} editor={editor} onClose={() => setEditor(null)} />}
+    <footer className="site-footer">{!admin && <button className="login-trigger" disabled={!ready} onClick={() => setEditor({ type: 'login' })}>관리자 로그인</button>}{!admin && signedIn && <button className="login-trigger" disabled={saving} onClick={async () => { try { await logout(); } catch (e) { setError(e); } }}>로그아웃</button>}{admin && <p>Supabase DB 공통 설정</p>}</footer>
+    {editor && <Editors key={JSON.stringify(editor)} editor={editor} onClose={() => { if (editor.type !== 'login') setRecoveryDraft(null); setEditor(null); }} />}
+    {!editor && review && <div className="save-review-banner"><Errors error={new Error('이전 저장 결과를 확인하세요.')} /></div>}
     {playing && <PlayerModal key={`${playing.id}-${playing.url}`} film={playing} settings={saved.player} onClose={() => setPlaying(null)} />}
     {previewKind === 'import' && <ImportConfirmation />}
   </div>;

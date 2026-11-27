@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useId, type ReactNode } from 'react';
+import { useSite } from './site-provider';
 export function Modal({ title, onClose, children, className = '', dirty = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; dirty?: boolean }) {
+  const { saving } = useSite();
   const ref = useRef<HTMLDialogElement>(null), onCloseRef = useRef(onClose), id = useId();
   onCloseRef.current = onClose;
   useEffect(() => {
@@ -18,11 +20,12 @@ export function Modal({ title, onClose, children, className = '', dirty = false 
     const leave = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', leave); return () => window.removeEventListener('beforeunload', leave);
   }, [dirty]);
-  return <dialog ref={ref} className={`dialog ${className}`} aria-labelledby={id} onCancel={e => { e.preventDefault(); onCloseRef.current(); }} onClick={e => {
+  return <dialog ref={ref} className={`dialog ${className}`} aria-labelledby={id} aria-busy={saving} onCancel={e => { e.preventDefault(); if (!saving) onCloseRef.current(); }} onClick={e => {
+    if (saving) return;
     if (e.target !== e.currentTarget) return;
     const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onCloseRef.current();
   }}>
-    <div className="dialog-heading"><h2 id={id}>{title}</h2><button className="dialog-close" aria-label="닫기" onClick={onClose}>×</button></div>
-    {children}
+    <div className="dialog-heading"><h2 id={id}>{title}</h2><button className="dialog-close" aria-label="닫기" disabled={saving} onClick={onClose}>×</button></div>
+    <fieldset disabled={saving} className="modal-content">{children}</fieldset>
   </dialog>;
 }

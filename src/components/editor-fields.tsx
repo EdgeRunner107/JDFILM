@@ -1,19 +1,22 @@
 'use client';
 
 import { type ReactNode } from 'react';
-import { ConfigError } from '@/lib/config-storage';
+import { ConfigError, downloadJson } from '@/lib/config-storage';
+import { useSite } from './site-provider';
 import { type ConfigIssue, type Film, type SiteConfig, videoSchema } from '@/lib/config-schema';
 export function Field({ label, value, onChange, multiline = false, help, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean; help?: string; type?: string }) {
   return <label className="field"><span>{label}</span>{multiline ? <textarea aria-label={label} value={value} onChange={e => onChange(e.target.value)} rows={4} /> : <input aria-label={label} type={type} value={value} onChange={e => onChange(e.target.value)} />}{help && <small>{help}</small>}</label>;
 }
 export function Errors({ error }: { error: unknown }) {
+  const { review, checkLatest, acceptLatest, saving } = useSite();
   if (!error) return null;
   const message = error instanceof Error ? error.message : String(error);
   const issues: ConfigIssue[] = error instanceof ConfigError ? error.issues : [];
-  return <div className="form-errors" role="alert"><p>{message}</p>{!!issues.length && <ul>{issues.map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}</ul>}</div>;
+  return <div className="form-errors" role="alert"><p>{message}</p>{!!issues.length && <ul>{issues.map((i, n) => <li key={n}>{i.path}: {i.message}</li>)}</ul>}{review && <div className="save-review"><p>{review.message}</p><p>편집 기준 DB 버전: {review.baseRevision} · 최신 조회 버전: {review.latest?.revision || '미확인'}</p>{review.latest?.config && <p>최신 브랜드: {review.latest.config.site.brand}</p>}<div className="row-buttons"><button type="button" className="secondary" onClick={() => downloadJson(JSON.stringify(review.draft, null, 2), 'site-config-unsaved-draft.json')}>초안 다운로드</button>{review.latest?.config && <button type="button" className="secondary" onClick={() => downloadJson(JSON.stringify(review.latest!.config, null, 2), 'site-config-latest-db.json')}>최신 DB JSON 다운로드</button>}<button type="button" className="secondary" disabled={saving || review.checking} onClick={() => void checkLatest()}>DB 상태 다시 확인</button><button type="button" className="secondary" disabled={saving || review.checking || !review.latest} onClick={() => { if (confirm('초안은 메모리에 보관하고 최신 DB 설정을 불러옵니다. 편집창이 닫히며 자동 저장하지 않습니다. 계속할까요?')) acceptLatest(); }}>최신 DB 설정 불러오기</button></div></div>}</div>;
 }
 export function EditorFooter({ onClose, onSave, label = '저장', disabled = false, children }: { onClose: () => void; onSave: () => void; label?: string; disabled?: boolean; children?: ReactNode }) {
-  return <div className="editor-footer">{children}<button type="button" className="secondary" onClick={onClose}>취소</button><button type="button" className="primary" disabled={disabled} onClick={onSave}>{label}</button></div>;
+  const { saving } = useSite();
+  return <div className="editor-footer">{children}<button type="button" className="secondary" disabled={saving} onClick={onClose}>취소</button><button type="button" className="primary" disabled={disabled || saving} onClick={onSave}>{saving ? 'DB에 저장 중…' : label}</button></div>;
 }
 export function newFilm(): Film { return { id: `video-${crypto.randomUUID()}`, title: '', description: '', category: '', year: '', duration: '', thumbnail: '', alt: '', type: 'direct', url: '', visible: true }; }
 export function VideoFields({ video, onChange }: { video: Film; onChange: (value: Film) => void }) {

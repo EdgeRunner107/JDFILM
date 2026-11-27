@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { colorSchema, type Film, type SiteConfig, videoUses, thumbnail } from '@/lib/config-schema';
 import { cloneConfig } from '@/lib/default-config';
 import { ConfigError, downloadJson, exportConfig, importConfig } from '@/lib/config-storage';
@@ -18,6 +18,10 @@ function updateAt(config: SiteConfig, path: TextPath, value: string): SiteConfig
   (node as Record<string | number, unknown>)[path[path.length - 1]] = value;
   return next;
 }
+function useDraftRecovery(draft: SiteConfig, dirty: boolean) {
+  const { setRecoveryDraft } = useSite();
+  useEffect(() => { if (dirty) setRecoveryDraft(draft); }, [draft, dirty, setRecoveryDraft]);
+}
 export function Editors({ editor, onClose }: { editor: EditorState; onClose: () => void }) {
   switch (editor.type) {
     case 'login': return <LoginEditor onClose={onClose} />;
@@ -31,34 +35,42 @@ export function Editors({ editor, onClose }: { editor: EditorState; onClose: () 
   }
 }
 function LoginEditor({ onClose }: { onClose: () => void }) {
-  const { login } = useSite(); const [value, setValue] = useState(''), [error, setError] = useState<unknown>();
-  const submit = () => { try { login(value); onClose(); } catch (e) { setError(e); } };
-  return <Modal title="관리자 로그인" onClose={onClose} className="editor-modal small-modal"><form onSubmit={e => { e.preventDefault(); submit(); }}><div className="editor-body"><p className="editor-help">사이트 위에서 문구와 영상을 편집합니다.</p><Field label="관리자 비밀번호" value={value} onChange={setValue} type="password" /><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={submit} label="로그인" /></form></Modal>;
+  const { login } = useSite(); const [email, setEmail] = useState(''), [value, setValue] = useState(''), [error, setError] = useState<unknown>(), [busy, setBusy] = useState(false);
+  const submit = async () => { if (busy) return; setBusy(true); try { await login(email, value); onClose(); } catch (e) { setError(e); } finally { setBusy(false); } };
+  return <Modal title="관리자 로그인" onClose={onClose} className="editor-modal small-modal"><form onSubmit={e => { e.preventDefault(); void submit(); }}><fieldset disabled={busy} className="modal-content"><div className="editor-body"><p className="editor-help">Supabase에 등록된 지정 관리자 계정으로 로그인하세요.</p><Field label="관리자 이메일" value={email} onChange={setEmail} type="email" /><Field label="관리자 비밀번호" value={value} onChange={setValue} type="password" /><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={submit} label={busy ? '로그인 중…' : '로그인'} disabled={busy} /></fieldset></form></Modal>;
 }
 function TextEditor({ edit, onClose }: { edit: TextEdit; onClose: () => void }) {
   const { config, commit } = useSite(); const [value, setValue] = useState(edit.value), [error, setError] = useState<unknown>();
-  const save = () => { try { commit(updateAt(config, edit.path, value)); onClose(); } catch (e) { setError(e); } };
+  const draft = useMemo(() => updateAt(config, edit.path, value), [config, edit.path, value]);
+  useDraftRecovery(draft, value !== edit.value);
+  const save = async () => { try { await commit(draft); onClose(); } catch (e) { setError(e); } };
   return <Modal title={`${edit.label} 편집`} onClose={onClose} className="editor-modal small-modal" dirty={value !== edit.value}><div className="editor-body"><Field label={edit.label} value={value} onChange={setValue} multiline={edit.multiline} /><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={save} /></Modal>;
 }
 function ColorEditor({ onClose }: { onClose: () => void }) {
   const { config, commit, setPreview } = useSite(); const [value, setValue] = useState(config.theme.background), [error, setError] = useState<unknown>();
   useEffect(() => () => setPreview(null), [setPreview]);
+  const draft = useMemo(() => ({ ...config, theme: { ...config.theme, background: value, navigation: value } }), [config, value]);
+  useDraftRecovery(draft, value !== config.theme.background);
   function change(value: string) {
     setValue(value); setError(undefined);
     if (colorSchema.safeParse(value).success) setPreview({ ...config, theme: { ...config.theme, background: value, navigation: value } }, 'color');
   }
-  const save = () => { try { if (!colorSchema.safeParse(value).success) throw new ConfigError('#RRGGBB 형식의 HEX 색상을 입력하세요.'); commit({ ...config, theme: { ...config.theme, background: value, navigation: value } }); onClose(); } catch (e) { setError(e); } };
+  const save = async () => { try { if (!colorSchema.safeParse(value).success) throw new ConfigError('#RRGGBB 형식의 HEX 색상을 입력하세요.'); await commit(draft); onClose(); } catch (e) { setError(e); } };
   return <Modal title="배경색 편집" onClose={onClose} className="editor-modal small-modal" dirty={value !== config.theme.background}><div className="editor-body"><div className="color-inputs"><label>컬러 선택기<input aria-label="컬러 선택기" type="color" value={/^#[a-f\d]{6}$/i.test(value) ? value : '#000000'} onChange={e => change(e.target.value)} /></label><Field label="HEX 색상" value={value} onChange={change} /></div><div className="color-preview" style={{ background: colorSchema.safeParse(value).success ? value : config.theme.background }}>FRAME BY FRAME</div><p className="editor-help">뒤쪽 페이지에서 미리 볼 수 있습니다. 취소하면 기존 색상으로 돌아갑니다.</p><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={save} /></Modal>;
 }
 function GridEditor({ onClose }: { onClose: () => void }) {
   const { config, commit } = useSite(); const [grid, setGrid] = useState(() => cloneConfig(config).pages.work.grid), [error, setError] = useState<unknown>();
-  const save = () => { try { commit({ ...config, pages: { ...config.pages, work: { ...config.pages.work, grid } } }); onClose(); } catch (e) { setError(e); } };
+  const draft = useMemo(() => ({ ...config, pages: { ...config.pages, work: { ...config.pages.work, grid } } }), [config, grid]);
+  useDraftRecovery(draft, JSON.stringify(grid) !== JSON.stringify(config.pages.work.grid));
+  const save = async () => { try { await commit(draft); onClose(); } catch (e) { setError(e); } };
   function move(index: number, delta: number) { const values = [...grid.small], other = index + delta; if (other < 0 || other >= values.length) return; [values[index], values[other]] = [values[other], values[index]]; setGrid({ ...grid, small: values }); }
   return <Modal title="대표 영상 편집" onClose={onClose} className="editor-modal grid-editor" dirty={JSON.stringify(grid) !== JSON.stringify(config.pages.work.grid)}><div className="editor-body"><p className="editor-help">같은 영상을 여러 위치에 연결할 수 있습니다. 새 영상은 목록 편집에서 등록하세요.</p><label className="check-field"><input type="checkbox" checked={grid.visible} onChange={e => setGrid({ ...grid, visible: e.target.checked })} />대표 영상 그리드 표시</label><div className="slot featured-slot"><VideoSelect label="왼쪽 큰 대표 영상" value={grid.featured} config={config} onChange={featured => setGrid({ ...grid, featured })} />{grid.featured && <SafeImage src={thumbnail(config.videos[grid.featured])} alt={config.videos[grid.featured].title} />}</div><div className="slot-grid">{grid.small.map((id, i) => <div className="slot" key={i}><VideoSelect label={`작은 영상 ${i + 1}`} value={id} config={config} onChange={value => setGrid({ ...grid, small: grid.small.map((id, j) => j === i ? value : id) })} /><div className="row-buttons"><button className="secondary" disabled={i === 0} onClick={() => move(i, -1)}>위로</button><button className="secondary" disabled={i === 3} onClick={() => move(i, 1)}>아래로</button></div></div>)}</div><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={save} label="대표 영상 저장" /></Modal>;
 }
 function VideoEditor({ videoId, onClose }: { videoId: string; onClose: () => void }) {
   const { config, commit } = useSite(); const [video, setVideo] = useState<Film>(() => ({ ...config.videos[videoId] })), [error, setError] = useState<unknown>();
-  const save = () => { try { const valid = validateFilm(video); commit({ ...config, videos: { ...config.videos, [videoId]: valid } }); onClose(); } catch (e) { setError(e); } };
+  const draft = useMemo(() => ({ ...config, videos: { ...config.videos, [videoId]: video } }), [config, videoId, video]);
+  useDraftRecovery(draft, JSON.stringify(video) !== JSON.stringify(config.videos[videoId]));
+  const save = async () => { try { const valid = validateFilm(video); await commit({ ...config, videos: { ...config.videos, [videoId]: valid } }); onClose(); } catch (e) { setError(e); } };
   return <Modal title="영상 정보 편집" onClose={onClose} className="editor-modal" dirty={JSON.stringify(video) !== JSON.stringify(config.videos[videoId])}><div className="editor-body"><p className="editor-help">사용 위치: {videoUses(config, videoId).join(' / ') || '연결된 위치 없음'}. 저장하면 모든 위치에 함께 반영됩니다.</p><VideoFields video={video} onChange={setVideo} /><Errors error={error} /></div><EditorFooter onClose={onClose} onSave={save} /></Modal>;
 }
 function ListEditor({ sectionId, onClose }: { sectionId: string; onClose: () => void }) {
@@ -68,6 +80,8 @@ function ListEditor({ sectionId, onClose }: { sectionId: string; onClose: () => 
   const section = draft.sections.find(s => s.id === sectionId)!;
   const formChanged = selected ? JSON.stringify(formVideo) !== JSON.stringify(draft.videos[selected]) : !!(formVideo.title || formVideo.url || formVideo.description || formVideo.category || formVideo.year || formVideo.duration || formVideo.thumbnail || formVideo.alt || formVideo.type !== 'direct' || !formVideo.visible);
   const dirty = JSON.stringify(draft) !== JSON.stringify(config) || formChanged;
+  const recovery = useMemo(() => formChanged ? { ...draft, videos: { ...draft.videos, [formVideo.id]: formVideo } } : draft, [draft, formChanged, formVideo]);
+  useDraftRecovery(recovery, dirty);
   function updateList(ids: string[]) { setDraft(c => ({ ...c, sections: c.sections.map(s => s.id === sectionId ? { ...s, videoIds: ids } : s) })); }
   function move(i: number, delta: number) { const ids = [...section.videoIds], other = i + delta; if (other < 0 || other >= ids.length) return; [ids[i], ids[other]] = [ids[other], ids[i]]; updateList(ids); }
   function select(id: string) { if (formChanged && !confirm('적용하지 않은 영상 입력값을 버리고 다른 영상을 편집할까요?')) return; setSelected(id); setFormVideo({ ...draft.videos[id] }); setError(undefined); setNotice(''); }
@@ -75,7 +89,7 @@ function ListEditor({ sectionId, onClose }: { sectionId: string; onClose: () => 
     try {
       const valid = validateFilm(formVideo);
       setDraft(c => ({ ...c, videos: { ...c.videos, [valid.id]: valid }, sections: c.sections.map(s => s.id === sectionId && !s.videoIds.includes(valid.id) ? { ...s, videoIds: [...s.videoIds, valid.id] } : s) }));
-      setSelected(null); setFormVideo(newFilm()); setNotice('편집 중인 목록에 반영했습니다. 목록 저장을 눌러야 이 브라우저에 저장됩니다.'); setError(undefined);
+      setSelected(null); setFormVideo(newFilm()); setNotice('편집 중인 목록에 반영했습니다. 목록 저장을 눌러야 DB에 저장됩니다.'); setError(undefined);
     } catch (e) { setError(e); }
   }
   function removeSource(id: string) {
@@ -84,8 +98,8 @@ function ListEditor({ sectionId, onClose }: { sectionId: string; onClose: () => 
     if (!confirm('연결되지 않은 영상 원본을 편집 중인 데이터에서 삭제할까요? 목록 저장 전까지는 취소할 수 있습니다.')) return;
     const videos = { ...draft.videos }; delete videos[id]; setDraft({ ...draft, videos }); setCatalog(''); setSelected(null); setFormVideo(newFilm()); setNotice('영상 원본을 초안에서 삭제했습니다.'); setError(undefined);
   }
-  function save() {
-    try { if (formChanged) throw new ConfigError('오른쪽 영상 입력값을 먼저 “목록에 추가” 또는 “수정 적용”으로 반영하세요.'); commit(draft); onClose(); } catch (e) { setError(e); }
+  async function save() {
+    try { if (formChanged) throw new ConfigError('오른쪽 영상 입력값을 먼저 “목록에 추가” 또는 “수정 적용”으로 반영하세요.'); await commit(draft); onClose(); } catch (e) { setError(e); }
   }
   return <Modal title="영상 목록 편집" onClose={onClose} className="editor-modal list-editor" dirty={dirty}>
     <div className="list-editor-layout"><div className="list-panel"><h3>{section.title}</h3><label className="check-field"><input type="checkbox" checked={section.visible} onChange={e => setDraft(c => ({ ...c, sections: c.sections.map(s => s.id === sectionId ? { ...s, visible: e.target.checked } : s) }))} />섹션 표시</label><p className="editor-help">삭제는 이 목록의 연결만 해제합니다. 영상 원본과 다른 위치는 유지됩니다.</p>
@@ -103,7 +117,8 @@ function ImportEditor({ onClose }: { onClose: () => void }) {
 }
 function PageEditor({ pageId, onClose }: { pageId: 'about' | 'reel' | 'contact'; onClose: () => void }) {
   const { config, commit } = useSite(); const [draft, setDraft] = useState(() => cloneConfig(config)), [error, setError] = useState<unknown>();
-  const save = () => { try { commit(draft); onClose(); } catch (e) { setError(e); } };
+  useDraftRecovery(draft, JSON.stringify(draft) !== JSON.stringify(config));
+  const save = async () => { try { await commit(draft); onClose(); } catch (e) { setError(e); } };
   return <Modal title={`${pageId.toUpperCase()} 콘텐츠 편집`} onClose={onClose} className="editor-modal" dirty={JSON.stringify(draft) !== JSON.stringify(config)}><div className="editor-body">
     {pageId === 'about' && <><Field label="프로필 이미지 주소" value={draft.pages.about.image} onChange={image => setDraft(c => ({ ...c, pages: { ...c.pages, about: { ...c.pages.about, image } } }))} /><Field label="프로필 이미지 대체 텍스트" value={draft.pages.about.imageAlt} onChange={imageAlt => setDraft(c => ({ ...c, pages: { ...c.pages, about: { ...c.pages.about, imageAlt } } }))} /></>}
     {pageId === 'reel' && <><VideoSelect label="쇼릴 영상" value={draft.pages.reel.videoId} config={draft} onChange={videoId => setDraft(c => ({ ...c, pages: { ...c.pages, reel: { ...c.pages.reel, videoId } } }))} /><Field label="쇼릴 썸네일 주소" value={draft.pages.reel.thumbnail} onChange={thumbnail => setDraft(c => ({ ...c, pages: { ...c.pages, reel: { ...c.pages.reel, thumbnail } } }))} /></>}
@@ -111,9 +126,9 @@ function PageEditor({ pageId, onClose }: { pageId: 'about' | 'reel' | 'contact';
     <Errors error={error} /></div><EditorFooter onClose={onClose} onSave={save} /></Modal>;
 }
 export function ImportConfirmation() {
-  const { preview, previewKind, config, setPreview, commit } = useSite(); const [error, setError] = useState<unknown>();
+  const { preview, previewKind, setPreview, commit, saving } = useSite(); const [error, setError] = useState<unknown>();
   if (!preview || previewKind !== 'import') return null;
-  return <div className="import-confirmation" role="region" aria-label="불러온 JSON 적용"><p>불러온 JSON 미리보기 · 적용 전입니다.</p><div><button className="secondary" onClick={() => { setPreview(null); setError(undefined); }}>미리보기 취소</button><button className="primary" onClick={() => { try { commit({ ...preview, revision: config.revision }, true); setError(undefined); } catch (e) { setError(e); } }}>현재 브라우저에 적용</button></div><Errors error={error} /></div>;
+  return <div className="import-confirmation" role="region" aria-label="불러온 JSON 적용"><p>불러온 JSON 미리보기 · DB에 저장하기 전입니다.</p><div><button className="secondary" disabled={saving} onClick={() => { setPreview(null); setError(undefined); }}>미리보기 취소</button><button className="primary" disabled={saving} onClick={async () => { try { await commit(preview); setError(undefined); } catch (e) { setError(e); } }}>{saving ? 'DB에 저장 중…' : 'DB에 적용'}</button></div><Errors error={error} /></div>;
 }
 export function ExportButton() {
   const { config } = useSite(); return <button className="toolbar-button" onClick={() => downloadJson(exportConfig(config))}>JSON 내보내기</button>;

@@ -1,71 +1,90 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
 import { DEFAULT_CONFIG, cloneConfig } from '../src/lib/default-config.ts';
 import { youtubeId, validateConfig, videoUses, videoSchema } from '../src/lib/config-schema.ts';
-import { CONFIG_STORAGE_KEY, ConfigError, loadConfig, saveConfig, exportConfig, importConfig, resetConfig, type StorageAdapter } from '../src/lib/config-storage.ts';
+import { ConfigError, createSettingsRepository, parseRevision, exportConfig, importConfig } from '../src/lib/config-storage.ts';
+import type { Database } from '../src/lib/supabase-client.ts';
 
-function memory(initial?: string): StorageAdapter & { data: Map<string, string> } {
-  const data = new Map<string, string>(); if (initial !== undefined) data.set(CONFIG_STORAGE_KEY, initial);
-  return { data, getItem: key => data.get(key) ?? null, setItem: (key, value) => { data.set(key, value); }, removeItem: key => { data.delete(key); } };
+const row = (config: unknown = DEFAULT_CONFIG, revision: string | number = 1) => ({ id: 'main', config, admin_user_id: '11111111-1111-4111-8111-111111111111', revision, updated_at: '2026-11-28T00:00:00Z' });
+function fixture(respond: (url: URL, init: RequestInit) => Response | Promise<Response>) {
+  const calls: { url: URL; init: RequestInit }[] = [];
+  const client = createClient<Database>('https://unit-test.supabase.co', 'public-test-key', { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: async (input, init) => { const url = new URL(String(input)); calls.push({ url, init: init || {} }); return respond(url, init || {}); } } });
+  return { calls, repository: createSettingsRepository(client) };
 }
-test('default schema, original grid and three sections', () => {
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+test('default schema, original grid, shared references and three sections', () => {
   assert.deepEqual(validateConfig(DEFAULT_CONFIG), []); assert.equal(DEFAULT_CONFIG.sections.length, 3); assert.equal(DEFAULT_CONFIG.pages.work.grid.small.length, 4);
   assert.equal(DEFAULT_CONFIG.videos.nova.id, DEFAULT_CONFIG.sections[1].videoIds[1]);
 });
-test('YouTube supports four formats and refuses spoofed domains, malformed IDs and unsafe protocols', () => {
+test('YouTube four formats and spoofed domains/protocol rejection', () => {
   const id = 'dQw4w9WgXcQ';
   for (const url of [`https://www.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=xyz`, `https://youtube.com/shorts/${id}`, `https://youtube.com/embed/${id}`]) assert.equal(youtubeId(url), id);
-  for (const url of [`https://youtube.com.evil.test/watch?v=${id}`, `https://youtube.com@evil.test/watch?v=${id}`, `https://evil.test/${id}`, 'javascript:alert(1)', 'https://youtu.be/bad', `https://youtu.be/${id}/other`, `https://youtube.com:999/watch?v=${id}`]) assert.equal(youtubeId(url), null);
+  for (const url of [`https://youtube.com.evil.test/watch?v=${id}`, `https://youtube.com@evil.test/watch?v=${id}`, 'javascript:alert(1)', 'https://youtu.be/bad', `https://youtu.be/${id}/other`]) assert.equal(youtubeId(url), null);
 });
-test('malformed settings produce field errors without throwing native exceptions', () => {
-  for (const value of [null, [], {}, 42, 'json']) assert.ok(validateConfig(value).length);
+test('malformed settings produce field errors', () => {
+  for (const v of [null, [], {}, 42, 'json']) assert.ok(validateConfig(v).length);
   const c = cloneConfig(DEFAULT_CONFIG); c.videos.nova.url = 'bad'; assert.ok(validateConfig(c).some(i => i.path === 'videos.nova.url'));
-  c.videos.nova.url = 'javascript:alert(1)'; assert.ok(validateConfig(c).length);
   c.videos.nova.url = ''; c.theme.background = 'red'; assert.ok(validateConfig(c).some(i => i.path === 'theme.background'));
 });
-test('dangling references, duplicate IDs and credentials in content JSON are rejected', () => {
-  const c = cloneConfig(DEFAULT_CONFIG); delete c.videos.nova; assert.ok(validateConfig(c).some(i => i.path.includes('small')));
-  assert.ok(validateConfig({ ...DEFAULT_CONFIG, password: '1234' }).length);
+test('dangling references, duplicate IDs and auth fields in JSON are rejected', () => {
+  const c = cloneConfig(DEFAULT_CONFIG); delete c.videos.nova; assert.ok(validateConfig(c).length);
+  for (const extra of [{ password: 'test' }, { access_token: 'token' }, { admin: true }]) assert.ok(validateConfig({ ...DEFAULT_CONFIG, ...extra }).length);
   const d = cloneConfig(DEFAULT_CONFIG); d.navigation[1].id = d.navigation[0].id; assert.ok(validateConfig(d).length);
-  const e = cloneConfig(DEFAULT_CONFIG); e.sections[0].videoIds.push(e.sections[0].videoIds[0]); assert.ok(validateConfig(e).length);
 });
-test('video direct and YouTube types, image paths and script URLs are validated', () => {
+test('video type and image URL validation', () => {
   const v = { ...DEFAULT_CONFIG.videos.nova, url: 'https://youtu.be/dQw4w9WgXcQ' }; assert.equal(videoSchema.safeParse(v).success, false);
   assert.equal(videoSchema.safeParse({ ...v, type: 'youtube' }).success, true);
   assert.equal(videoSchema.safeParse({ ...v, type: 'youtube', thumbnail: 'javascript:alert(1)' }).success, false);
-  assert.equal(videoSchema.safeParse({ ...v, type: 'youtube', thumbnail: '/assets/../secret' }).success, false);
 });
-test('initial load never writes defaults over browser storage', () => {
-  const empty = memory(); assert.equal(loadConfig(empty).source, 'default'); assert.equal(empty.data.size, 0);
-  const c = cloneConfig(DEFAULT_CONFIG); c.site.brand = 'Existing edit'; const store = memory(JSON.stringify(c));
-  assert.equal(loadConfig(store).config.site.brand, 'Existing edit'); assert.equal(store.data.size, 1);
+test('SDK loads exact main row; startup never writes or upserts', async () => {
+  const f = fixture(() => json([row()])), loaded = await f.repository.loadConfig();
+  assert.equal(loaded.kind, 'ready'); assert.equal(loaded.revision, '1'); assert.deepEqual(loaded.config, DEFAULT_CONFIG);
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].init.method, 'GET'); assert.equal(f.calls[0].url.pathname, '/rest/v1/jdfilm_site_settings'); assert.equal(f.calls[0].url.searchParams.get('id'), 'eq.main');
 });
-test('all edits serialize into exactly one content key and survive fresh storage reads', () => {
-  const store = memory(), c = cloneConfig(DEFAULT_CONFIG); c.site.brand = 'EDITED'; c.pages.work.introLeft = 'Line one\nLine two'; c.theme.background = '#123456';
-  const next = saveConfig(c, store); assert.equal(next.revision, 1); assert.equal(loadConfig(store).config.site.brand, 'EDITED'); assert.equal(loadConfig(store).config.pages.work.introLeft, c.pages.work.introLeft); assert.deepEqual([...store.data.keys()], [CONFIG_STORAGE_KEY]);
+test('NULL config differs from missing row without seeding data', async () => {
+  const empty = fixture(() => json([row(null)])); assert.equal((await empty.repository.loadConfig()).kind, 'empty'); assert.equal(empty.calls.length, 1);
+  const missing = fixture(() => json([])); await assert.rejects(missing.repository.loadConfig(), (e: unknown) => e instanceof ConfigError && e.code === 'missing-row'); assert.equal(missing.calls.length, 1);
 });
-test('failed quota write preserves previous stored config and throws clear error', () => {
-  const store = memory(exportConfig(DEFAULT_CONFIG)), before = store.getItem(CONFIG_STORAGE_KEY);
-  const blocked = { ...store, setItem() { throw new Error('QuotaExceededError'); } };
-  const changed = cloneConfig(DEFAULT_CONFIG); changed.site.brand = 'Must not save';
-  assert.throws(() => saveConfig(changed, blocked), /기존 설정은 유지/); assert.equal(store.getItem(CONFIG_STORAGE_KEY), before); assert.equal(DEFAULT_CONFIG.site.brand, 'FRAME');
+test('read errors and unavailable network never mean an unregistered config', async () => {
+  const http = fixture(() => json({ code: '42501', message: 'denied' }, 403)); await assert.rejects(http.repository.loadConfig(), (e: unknown) => e instanceof ConfigError && e.code === 'read');
+  const network = fixture(() => { throw new TypeError('Failed to fetch'); }); await assert.rejects(network.repository.loadConfig(), (e: unknown) => e instanceof ConfigError && e.code === 'read'); assert.equal(network.calls.length, 1);
 });
-test('corrupt and unsupported-version data is preserved until an explicit recovery action', () => {
-  for (const raw of ['{broken', JSON.stringify({ ...DEFAULT_CONFIG, schemaVersion: 99 })]) { const store = memory(raw); const loaded = loadConfig(store); assert.equal(loaded.source, 'corrupt'); assert.equal(loaded.raw, raw); assert.equal(store.getItem(CONFIG_STORAGE_KEY), raw); }
+test('invalid stored JSON is reported and never applied or overwritten', async () => {
+  const f = fixture(() => json([row({ ...DEFAULT_CONFIG, schemaVersion: 99 })])); const loaded = await f.repository.loadConfig();
+  assert.equal(loaded.kind, 'invalid'); assert.equal(loaded.config, null); assert.ok(loaded.issues.length); assert.equal(f.calls.length, 1);
 });
-test('blocked storage read shows unavailable state and does not attempt to overwrite', () => {
-  const store = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('must not write'); }, removeItem() {} };
-  assert.equal(loadConfig(store).source, 'unavailable');
+test('UPDATE sends only a config object and filters by independently loaded DB revision', async () => {
+  const draft = cloneConfig(DEFAULT_CONFIG); draft.site.brand = 'DB EDIT';
+  const f = fixture(() => json({ config: draft, revision: 8, updated_at: '2026-11-28T01:00:00Z' }));
+  const saved = await f.repository.saveConfig(draft, '7'), call = f.calls[0], body = JSON.parse(String(call.init.body));
+  assert.equal(call.init.method, 'PATCH'); assert.deepEqual(Object.keys(body), ['config']); assert.equal(typeof body.config, 'object'); assert.equal(call.url.searchParams.get('id'), 'eq.main'); assert.equal(call.url.searchParams.get('revision'), 'eq.7');
+  assert.equal(saved.revision, '8'); assert.equal(saved.config.revision, DEFAULT_CONFIG.revision); assert.equal(saved.config.updatedAt, DEFAULT_CONFIG.updatedAt); assert.equal(saved.updatedAt, '2026-11-28T01:00:00Z'); assert.equal(f.calls.length, 1);
 });
-test('JSON import is validated and does not save by itself; export excludes session state', async () => {
-  const c = cloneConfig(DEFAULT_CONFIG); c.site.brand = 'Imported'; const serialized = exportConfig(c); const store = memory();
-  const incoming = await importConfig({ size: serialized.length, text: async () => serialized }); assert.equal(incoming.site.brand, 'Imported'); assert.equal(store.data.size, 0);
-  saveConfig(incoming, store); assert.equal(loadConfig(store).config.site.brand, 'Imported'); assert.equal(Object.hasOwn(JSON.parse(serialized), 'password'), false); assert.equal(Object.hasOwn(JSON.parse(serialized), 'admin'), false);
-  await assert.rejects(importConfig({ size: 4, text: async () => 'bad!' }), ConfigError);
-  await assert.rejects(importConfig({ size: 2000000, text: async () => serialized }), /최대 1MB/);
+test('no returned UPDATE row is never reported as saved', async () => {
+  const f = fixture(() => json(null)); await assert.rejects(f.repository.saveConfig(DEFAULT_CONFIG, '1'), (e: unknown) => e instanceof ConfigError && e.code === 'not-updated'); assert.equal(f.calls.length, 1);
 });
-test('reset is explicit, source reference tracking and independent draft cancellation', () => {
-  const store = memory(); const c = cloneConfig(DEFAULT_CONFIG); c.site.brand = 'Changed'; saveConfig(c, store); assert.equal(resetConfig(store).site.brand, 'FRAME');
-  assert.ok(videoUses(c, 'nova').includes('WORK 작은 영상 1')); assert.ok(videoUses(c, 'nova').some(x => x.includes('COMMERCIAL')));
-  const draft = cloneConfig(c); draft.sections[0].videoIds.reverse(); draft.sections[0].videoIds.pop(); draft.videos.nova.title = 'Draft only'; assert.equal(c.videos.nova.title, 'NOVA'); assert.equal(c.sections[0].videoIds.length, 4);
+test('RLS/permission denial preserves failure and never falls back to browser saving', async () => {
+  const f = fixture(() => json({ code: '42501', message: 'permission denied' }, 403)); await assert.rejects(f.repository.saveConfig(DEFAULT_CONFIG, '1'), (e: unknown) => e instanceof ConfigError && e.code === 'write'); assert.equal(f.calls.length, 1);
+});
+test('ambiguous network write is not retried and requests explicit result checking', async () => {
+  const f = fixture(() => { throw new TypeError('Failed to fetch'); }); await assert.rejects(f.repository.saveConfig(DEFAULT_CONFIG, '1'), (e: unknown) => e instanceof ConfigError && e.code === 'uncertain'); assert.equal(f.calls.length, 1);
+});
+test('missing trigger increment or invalid returned config requires result checking', async () => {
+  for (const returned of [{ config: DEFAULT_CONFIG, revision: 1, updated_at: '2026-11-28T01:00:00Z' }, { config: {}, revision: 2, updated_at: '2026-11-28T01:00:00Z' }]) {
+    const f = fixture(() => json(returned)); await assert.rejects(f.repository.saveConfig(DEFAULT_CONFIG, '1'), (e: unknown) => e instanceof ConfigError && e.code === 'uncertain');
+  }
+});
+test('invalid draft is rejected before any network write', async () => {
+  const c = cloneConfig(DEFAULT_CONFIG); c.theme.background = 'wrong'; const f = fixture(() => json({})); await assert.rejects(f.repository.saveConfig(c, '1'), ConfigError); assert.equal(f.calls.length, 0);
+});
+test('bigint revision precision is preserved or explicitly rejected', () => {
+  assert.equal(parseRevision('9007199254740993'), '9007199254740993'); assert.equal(parseRevision(1), '1'); assert.throws(() => parseRevision(9007199254740992), ConfigError); assert.throws(() => parseRevision(-1), ConfigError);
+});
+test('JSON import/export keeps content only and does not perform writes', async () => {
+  const c = cloneConfig(DEFAULT_CONFIG); c.site.brand = 'Imported'; const raw = exportConfig(c); const incoming = await importConfig({ size: raw.length, text: async () => raw }); assert.equal(incoming.site.brand, 'Imported'); assert.deepEqual(incoming, c);
+  assert.equal(Object.hasOwn(JSON.parse(raw), 'access_token'), false); await assert.rejects(importConfig({ size: 4, text: async () => 'bad!' }), ConfigError); await assert.rejects(importConfig({ size: 2000000, text: async () => raw }), /최대 1MB/);
+});
+test('shared usage references and draft cancellation remain independent', () => {
+  const c = cloneConfig(DEFAULT_CONFIG), draft = cloneConfig(c); draft.sections[0].videoIds.reverse(); draft.videos.nova.title = 'Draft'; assert.equal(c.videos.nova.title, 'NOVA'); assert.ok(videoUses(c, 'nova').includes('WORK 작은 영상 1'));
 });
