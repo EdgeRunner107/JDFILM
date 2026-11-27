@@ -1,0 +1,12 @@
+.env*
+!.env.example
+node_modules/
+test-results/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+*.tmp
+*.bak
+*.log

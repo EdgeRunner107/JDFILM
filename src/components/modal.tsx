@@ -1,0 +1,28 @@
+'use client';
+
+import { useEffect, useRef, useId, type ReactNode } from 'react';
+export function Modal({ title, onClose, children, className = '', dirty = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; dirty?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null), onCloseRef = useRef(onClose), id = useId();
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const node = ref.current!; const focus = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow, scroll = window.scrollY;
+    document.body.style.overflow = 'hidden'; node.showModal();
+    return () => {
+      node.close(); document.body.style.overflow = overflow; window.scrollTo(0, scroll);
+      if (focus?.isConnected) focus.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const leave = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', leave); return () => window.removeEventListener('beforeunload', leave);
+  }, [dirty]);
+  return <dialog ref={ref} className={`dialog ${className}`} aria-labelledby={id} onCancel={e => { e.preventDefault(); onCloseRef.current(); }} onClick={e => {
+    if (e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onCloseRef.current();
+  }}>
+    <div className="dialog-heading"><h2 id={id}>{title}</h2><button className="dialog-close" aria-label="닫기" onClick={onClose}>×</button></div>
+    {children}
+  </dialog>;
+}

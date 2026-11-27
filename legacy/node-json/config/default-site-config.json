@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "updatedAt": "2026-11-27T00:00:00.000Z",
+  "site": {
+    "title": "FRAME — Film Portfolio",
+    "brand": "FRAME",
+    "brandPage": "work",
+    "dragLabel": "DRAG / SWIPE"
+  },
+  "theme": {
+    "background": "#0804c9",
+    "navigation": "#0804c9",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "accent": "#ffffff",
+    "controls": "#ffffff",
+    "modalBackground": "#08082b",
+    "modalText": "#ffffff"
+  },
+  "navigation": [
+    {
+      "id": "nav-work",
+      "label": "WORK",
+      "type": "internal",
+      "target": "work",
+      "order": 0,
+      "visible": true,
+      "newTab": false
+    },
+    {
+      "id": "nav-about",
+      "label": "ABOUT",
+      "type": "internal",
+      "target": "about",
+      "order": 1,
+      "visible": true,
+      "newTab": false
+    },
+    {
+      "id": "nav-reel",
+      "label": "REEL",
+      "type": "internal",
+      "target": "reel",
+      "order": 2,
+      "visible": true,
+      "newTab": false
+    },
+    {
+      "id": "nav-contact",
+      "label": "CONTACT",
+      "type": "internal",
+      "target": "contact",
+      "order": 3,
+      "visible": true,
+      "newTab": false
+    }
+  ],
+  "pages": {
+    "work": {
+      "title": "FRAME BY FRAME",
+      "description": "",
+      "introLeft": "CAMERA DIRECTOR /\nCINEMATOGRAPHER",
+      "introRight": "FILM, MUSIC, FASHION,\nCULTURE, PEOPLE.",
+      "grid": {
+        "visible": true,
+        "featured": "last-swell",
+        "small": [
+          "nova",
+          "echo-live",
+          "night-drive",
+          "fisherman"
+        ]
+      }
+    },
+    "about": {
+      "title": "ABOUT",
+      "description": "",
+      "body": "",
+      "image": "",
+      "imageAlt": ""
+    },
+    "reel": {
+      "title": "REEL",
+      "description": "",
+      "videoId": null,
+      "thumbnail": ""
+    },
+    "contact": {
+      "title": "CONTACT",
+      "description": "",
+      "email": "",
+      "phone": "",
+      "links": []
+    }
+  },
+  "videos": {
+    "last-swell": {
+      "id": "last-swell",
+      "title": "THE LAST SWELL",
+      "description": "",
+      "category": "SURF FILM",
+      "year": "2024",
+      "duration": "14:32",
+      "thumbnail": "/assets/last-swell.webp",
+      "alt": "THE LAST SWELL",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "nova": {
+      "id": "nova",
+      "title": "NOVA",
+      "description": "",
+      "category": "FASHION FILM",
+      "year": "2024",
+      "duration": "03:58",
+      "thumbnail": "/assets/nova.webp",
+      "alt": "NOVA",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "echo-live": {
+      "id": "echo-live",
+      "title": "ECHO LIVE",
+      "description": "",
+      "category": "CONCERT FILM",
+      "year": "2023",
+      "duration": "08:21",
+      "thumbnail": "/assets/echo-live.webp",
+      "alt": "ECHO LIVE",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "night-drive": {
+      "id": "night-drive",
+      "title": "NIGHT DRIVE",
+      "description": "",
+      "category": "BRAND FILM",
+      "year": "2024",
+      "duration": "04:27",
+      "thumbnail": "/assets/night-drive.webp",
+      "alt": "NIGHT DRIVE",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "fisherman": {
+      "id": "fisherman",
+      "title": "THE FISHERMAN",
+      "description": "",
+      "category": "DOCUMENTARY",
+      "year": "2023",
+      "duration": "11:06",
+      "thumbnail": "/assets/fisherman.webp",
+      "alt": "THE FISHERMAN",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "burning-sky": {
+      "id": "burning-sky",
+      "title": "BURNING SKY",
+      "description": "",
+      "category": "MUSIC VIDEO",
+      "year": "2024",
+      "duration": "05:18",
+      "thumbnail": "/assets/burning-sky.webp",
+      "alt": "BURNING SKY",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "afterglow": {
+      "id": "afterglow",
+      "title": "AFTERGLOW",
+      "description": "",
+      "category": "MUSIC VIDEO",
+      "year": "2023",
+      "duration": "04:56",
+      "thumbnail": "/assets/afterglow.webp",
+      "alt": "AFTERGLOW",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "blue-nights": {
+      "id": "blue-nights",
+      "title": "BLUE NIGHTS",
+      "description": "",
+      "category": "MUSIC VIDEO",
+      "year": "2023",
+      "duration": "",
+      "thumbnail": "/assets/blue-nights.webp",
+      "alt": "BLUE NIGHTS",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "velvet-noir": {
+      "id": "velvet-noir",
+      "title": "VELVET NOIR",
+      "description": "",
+      "category": "COMMERCIAL",
+      "year": "2024",
+      "duration": "06:12",
+      "thumbnail": "/assets/velvet-noir.webp",
+      "alt": "VELVET NOIR",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "peak-form": {
+      "id": "peak-form",
+      "title": "PEAK FORM",
+      "description": "",
+      "category": "COMMERCIAL",
+      "year": "2023",
+      "duration": "",
+      "thumbnail": "/assets/peak-form.webp",
+      "alt": "PEAK FORM",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "coastline": {
+      "id": "coastline",
+      "title": "COASTLINE",
+      "description": "",
+      "category": "DOCUMENTARY",
+      "year": "2024",
+      "duration": "06:37",
+      "thumbnail": "/assets/coastline.webp",
+      "alt": "COASTLINE",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "ascent": {
+      "id": "ascent",
+      "title": "THE ASCENT",
+      "description": "",
+      "category": "DOCUMENTARY",
+      "year": "2023",
+      "duration": "07:49",
+      "thumbnail": "/assets/ascent.webp",
+      "alt": "THE ASCENT",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    },
+    "craftsman": {
+      "id": "craftsman",
+      "title": "THE CRAFTSMAN",
+      "description": "",
+      "category": "DOCUMENTARY",
+      "year": "2023",
+      "duration": "",
+      "thumbnail": "/assets/craftsman.webp",
+      "alt": "THE CRAFTSMAN",
+      "type": "direct",
+      "url": "",
+      "visible": true
+    }
+  },
+  "sections": [
+    {
+      "id": "section-music",
+      "title": "MORE FILMS / MUSIC VIDEOS",
+      "visible": true,
+      "order": 0,
+      "videoIds": [
+        "burning-sky",
+        "afterglow",
+        "echo-live",
+        "blue-nights"
+      ]
+    },
+    {
+      "id": "section-commercial",
+      "title": "MORE FILMS / COMMERCIAL",
+      "visible": true,
+      "order": 1,
+      "videoIds": [
+        "night-drive",
+        "nova",
+        "velvet-noir",
+        "peak-form"
+      ]
+    },
+    {
+      "id": "section-documentary",
+      "title": "MORE FILMS / DOCUMENTARY",
+      "visible": true,
+      "order": 2,
+      "videoIds": [
+        "fisherman",
+        "coastline",
+        "ascent",
+        "craftsman"
+      ]
+    }
+  ],
+  "player": {
+    "autoplay": false,
+    "unavailableMessage": "재생이 되지 않거나 임베드가 차단되면 원본 영상을 열어 주세요.",
+    "sourceLabel": "원본 영상 열기"
+  }
+}
