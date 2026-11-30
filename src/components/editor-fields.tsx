@@ -8,6 +8,7 @@ import { FilmThumbnail } from './film-card';
 import { TextStyleFields } from './text-style-fields';
 import { ImageFields, type useUploads } from './image-fields';
 import { FONTS } from '@/lib/typography';
+import { CARD_TITLE_SIZE } from '@/lib/card-title';
 export function Field({ label, value, onChange, multiline = false, help, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean; help?: string; type?: string }) {
   return <label className="field"><span>{label}</span>{multiline ? <textarea aria-label={label} value={value} onChange={e => onChange(e.target.value)} rows={4} /> : <input aria-label={label} type={type} value={value} onChange={e => onChange(e.target.value)} />}{help && <small>{help}</small>}</label>;
 }
@@ -32,7 +33,7 @@ export function VideoFields({ video, onChange, styles, onStyle, uploads }: { vid
     <label className="field"><span>영상 종류</span><select aria-label="영상 종류" value={video.type} onChange={e => set('type', e.target.value)}><option value="direct">직접 재생 영상 URL</option><option value="youtube">YouTube</option></select></label>
     <Field label="영상 주소" value={video.url} onChange={v => set('url', v)} help="YouTube watch / 공유 / Shorts / embed / live, 또는 직접 재생 가능한 HTTP(S) 주소" />
     {video.type === 'youtube' ? <div className="thumbnail-preview"><FilmThumbnail film={{ ...video, thumbnailMode: 'auto' }} /><span>현재 YouTube 주소의 자동 썸네일</span></div> : <ImageFields label="썸네일" url={video.thumbnail} alt={video.alt} onUrl={v => set('thumbnail', v)} onAlt={v => set('alt', v)} uploads={uploads} />}
-    {(['title', 'description', 'category', 'year', 'duration'] as const).map((field, i) => { const key = `videos.${video.id}.${field}`, label = ['영상 제목', '영상 설명', '분류', '제작 연도', '표시용 재생시간'][i]; return <details key={key}><summary>{label} 글자 스타일</summary><TextStyleFields value={styles[key] ?? {}} onChange={v => onStyle(key, v)} label={label} />{(['desktop','mobile'] as const).map(device => <p key={device} className={`text-sample ${device === 'mobile' ? 'mobile-sample' : ''}`} style={{ fontFamily: FONTS[styles[key]?.font ?? effective.typography.defaultFont].family, fontSize: styles[key]?.[device] }}>{device === 'desktop' ? 'PC' : '모바일'}: {video[field]}</p>)}</details>; })}
+    {(['title', 'description', 'category', 'year', 'duration'] as const).map((field, i) => { const key = `videos.${video.id}.${field}`, label = ['영상 제목', '영상 설명', '분류', '제작 연도', '표시용 재생시간'][i]; return <details key={key}><summary>{label} 글자 스타일</summary><TextStyleFields value={styles[key] ?? {}} onChange={v => onStyle(key, v)} label={label} defaultSize={field === 'title' ? CARD_TITLE_SIZE : undefined} />{(['desktop','mobile'] as const).map(device => <p key={device} className={`text-sample ${device === 'mobile' ? 'mobile-sample' : ''}`} style={{ fontFamily: FONTS[styles[key]?.font ?? effective.typography.defaultFont].family, fontSize: styles[key]?.[device] ?? (field === 'title' ? CARD_TITLE_SIZE : undefined) }}>{device === 'desktop' ? 'PC' : '모바일'}: {video[field]}</p>)}</details>; })}
     <label className="check-field"><input type="checkbox" checked={video.visible} onChange={e => set('visible', e.target.checked)} />영상 표시</label>
   </>;
 }

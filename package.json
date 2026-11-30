@@ -12,7 +12,8 @@
     "test:browser": "node tests/browser.mjs",
     "test:live": "node --import tsx tests/live-read.mjs",
     "test:loading": "node tests/initial-loading.mjs",
-    "test:extensions": "node tests/extensions-browser.mjs"
+    "test:extensions": "node tests/extensions-browser.mjs",
+    "test:cards": "node tests/card-update-browser.mjs"
   },
   "engines": {
     "node": "24.x"

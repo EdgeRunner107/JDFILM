@@ -9,7 +9,7 @@ import { validateImage } from '../src/lib/asset-storage.ts';
 test('v1 migration preserves content, hidden/null/empty values, unused films and legacy image', () => {
   const base = structuredClone(sample); const old = { ...base, pages: { ...base.pages, work: { ...base.pages.work, grid: { ...base.pages.work.grid, featured: null as string | null } } } }; old.pages.about.image = 'https://example.com/photo.png'; old.pages.about.imageAlt = '기존 사진'; old.sections[0].visible = false; old.pages.work.introRight = ''; old.videos['last-swell'].type = 'youtube'; old.videos['last-swell'].url = 'https://youtu.be/dQw4w9WgXcQ';
   const before = structuredClone(old), c = parseConfig(old);
-  assert.deepEqual(old, before); assert.equal(c.schemaVersion, 2); assert.equal(c.sections[0].visible, false); assert.equal(c.pages.work.grid.featured, null); assert.equal(c.pages.work.introRight, '');
+  assert.deepEqual(old, before); assert.equal(c.schemaVersion, 3); assert.equal(c.sections[0].visible, false); assert.equal(c.pages.work.grid.featured, null); assert.equal(c.pages.work.introRight, '');
   assert.deepEqual(c.sections, old.sections); assert.deepEqual(Object.keys(c.videos), Object.keys(old.videos));
   assert.deepEqual(c.pages.about.images, [{ id: 'legacy-about-image', url: old.pages.about.image, alt: old.pages.about.imageAlt, caption: '' }]);
   assert.equal(c.videos['last-swell'].thumbnailMode, 'auto'); assert.equal(c.videos['last-swell'].thumbnail, old.videos['last-swell'].thumbnail);

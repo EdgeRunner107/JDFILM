@@ -1,4 +1,5 @@
 import type { SiteConfig } from './config-schema';
+import { CARD_TITLE_SIZE } from './card-title';
 export const FONTS = {
   pretendard: { label: 'Pretendard', family: "'JD Pretendard',sans-serif" },
   'noto-sans-kr': { label: 'Noto Sans KR', family: "'JD Noto Sans KR',sans-serif" },
@@ -16,12 +17,15 @@ export function textKey(c: SiteConfig, path: (string | number)[]): string {
   return p.join('.');
 }
 export function typographyCss(c: SiteConfig): string {
-  let css = `.site-shell{--public-font:${FONTS[c.typography.defaultFont].family};font-family:var(--public-font)}.player-modal{font-family:${FONTS[c.typography.defaultFont].family}}`;
+  let css = `.site-shell{--card-title-default:${CARD_TITLE_SIZE}px;--public-font:${FONTS[c.typography.defaultFont].family};font-family:var(--public-font)}.player-modal{font-family:${FONTS[c.typography.defaultFont].family}}`;
   for (const [key, value] of Object.entries(c.typography.styles)) {
     const selector = `[data-text="${key}"]`;
+    const videoTitle = /^videos\.[A-Za-z0-9_-]+\.title$/.test(key);
+    const sizeSelector = videoTitle ? `.film .card-title${selector},.player-modal ${selector}` : selector;
+    const priority = videoTitle ? '' : '!important';
     if (value.font) css += `${selector}{font-family:${FONTS[value.font].family}!important}`;
-    if (value.desktop !== undefined) css += `@media(min-width:701px){${selector}{font-size:${value.desktop}px!important}}`;
-    if (value.mobile !== undefined) css += `@media(max-width:700px){${selector}{font-size:${value.mobile}px!important}}`;
+    if (value.desktop !== undefined) css += `@media(min-width:701px){${sizeSelector}{font-size:${value.desktop}px${priority}}}`;
+    if (value.mobile !== undefined) css += `@media(max-width:700px){${sizeSelector}{font-size:${value.mobile}px${priority}}}`;
   }
   return css;
 }

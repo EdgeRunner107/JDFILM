@@ -11,7 +11,7 @@ export async function runExtensions(h) {
     const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
     if (r.method() === 'POST') { if (uploadFailure) return route.fulfill({ status: 403, headers, body: JSON.stringify({ statusCode: '403', error: 'Unauthorized', message: 'Storage policy denied' }) }); uploads.push(path); return route.fulfill({ headers, body: JSON.stringify({ Key: path.split('/object/')[1], Id: 'mock-file-id' }) }); }
     if (r.method() === 'DELETE') { deleted.push(...r.postDataJSON().prefixes); return route.fulfill({ headers, body: '[]' }); }
-    return route.fulfill({ contentType: 'image/png', body: png });
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'image/png', body: png });
   });
   await context.route('https://i.ytimg.com/**', async route => {
     const url = route.request().url(); requests.push(url);
@@ -91,7 +91,7 @@ export async function runExtensions(h) {
   await page.screenshot({ path: 'test-results/extension/about-desktop.png', fullPage:true });
   const fresh = await browser.newContext({ viewport: { width:390,height:844 } }); await mock(fresh); const visitor = await fresh.newPage(); await visitor.goto(h.base); await expect(visitor.locator('.brand')).toHaveCSS('font-size','22px'); assert.equal(await visitor.locator(`[data-section-id="${fourth.id}"]`).count(),0); await expect(visitor.locator('.collection')).toHaveCount(3); await expect(visitor.locator('.admin-toolbar')).toHaveCount(0); await fresh.close();
   await page.getByRole('link', { name: 'WORK', exact:true }).click(); await page.screenshot({ path:'test-results/extension/work-desktop.png',fullPage:true }); await page.setViewportSize({width:390,height:844}); await page.screenshot({path:'test-results/extension/work-mobile.png',fullPage:true});
-  assert.ok(uploads.every(p => p.includes(`/jdfilm-assets/${adminId}/`))); assert.equal(state.config.schemaVersion,2);
-  pass('independent visitor context persists settings, hides empty/hidden sections, v2 JSON and unique admin-owned Storage paths');
+  assert.ok(uploads.every(p => p.includes(`/jdfilm-assets/${adminId}/`))); assert.equal(state.config.schemaVersion,3);
+  pass('independent visitor context persists settings, hides empty/hidden sections, v3 JSON and unique admin-owned Storage paths');
   await writeFile('test-results/extension/storage-report.json',JSON.stringify({mode:'mock Auth/Data API/Storage; no live writes',uploads,deleted,thumbnailRequests:requests.length},null,2));
 }

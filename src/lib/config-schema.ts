@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { CARD_TITLE_SIZE } from './card-title';
 
 export const PAGE_IDS = ['work', 'about', 'reel', 'contact'] as const;
+export const PUBLIC_PAGE_IDS = ['work', 'about', 'contact'] as const;
 export type PageId = typeof PAGE_IDS[number];
 const pageId = z.enum(PAGE_IDS);
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, 'ID는 영문, 숫자, 밑줄, 하이픈을 사용하세요.');
@@ -56,7 +58,7 @@ const navigation = z.discriminatedUnion('type', [
   z.object({ id, label: title, type: z.literal('external'), target: z.string().refine(isHttpUrl, '외부 HTTP(S) URL을 입력하세요.'), order, visible: z.boolean(), newTab: z.boolean() }).strict(),
 ]);
 const currentConfigSchema = z.object({
-  schemaVersion: z.literal(2, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1 또는 2이어야 합니다.' }),
+  schemaVersion: z.literal(3, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1, 2 또는 3이어야 합니다.' }),
   revision: z.number().int().nonnegative(), updatedAt: z.string().refine(v => Number.isFinite(Date.parse(v)), '저장 시각이 올바르지 않습니다.'),
   site: z.object({ title, brand: z.string().trim().min(1).max(100), brandPage: pageId, dragLabel: z.string().max(200) }).strict(),
   typography: z.object({ defaultFont: z.enum(FONT_IDS), styles: z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,240}$/), textStyleSchema) }).strict(),
@@ -91,9 +93,20 @@ export function migrateConfig(value: unknown): unknown {
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!record(value)) return value;
   const c = structuredClone(value);
-  if (c.schemaVersion !== 1 && c.schemaVersion !== 2) return c;
-  c.schemaVersion = 2;
+  if (c.schemaVersion !== 1 && c.schemaVersion !== 2 && c.schemaVersion !== 3) return c;
+  const previousVersion = c.schemaVersion;
+  c.schemaVersion = 3;
   if (!Object.hasOwn(c, 'typography')) c.typography = { defaultFont: 'sans', styles: {} };
+  // Versioned once per document, never per save/session. Fonts and other text
+  // styles survive. Once saved as v3, future administrator sizes are preserved.
+  if (previousVersion < 3 && record(c.typography) && record(c.typography.styles)) {
+    for (const [key, style] of Object.entries(c.typography.styles)) {
+      if (/^videos\.[A-Za-z0-9_-]+\.title$/.test(key) && record(style)) c.typography.styles[key] = { ...style, desktop: CARD_TITLE_SIZE, mobile: CARD_TITLE_SIZE };
+    }
+  }
+  // Also sanitize imported v3 documents so the retired menu cannot reappear.
+  // The REEL page configuration and all video references remain untouched.
+  if (Array.isArray(c.navigation)) c.navigation = c.navigation.filter(n => !record(n) || !(n.type === 'internal' && n.target === 'reel'));
   if (!Object.hasOwn(c, 'logo')) c.logo = { ...INITIAL_LOGO };
   const pages = record(c.pages) ? c.pages : {};
   if (record(pages.about) && !Object.hasOwn(pages.about, 'images')) {

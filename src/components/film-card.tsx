@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { type Film, thumbnailCandidates } from '@/lib/config-schema';
 import { EditButton } from './editable';
+import { cardTitle } from '@/lib/card-title';
 const resolvedThumbnail = new Map<string, number>();
 export function SafeImage({ src, alt, className = '', candidates, fallback = '' }: { src: string; alt: string; className?: string; candidates?: string[]; fallback?: string }) {
   const urls = candidates ?? (src ? [src] : []);
@@ -21,9 +22,9 @@ export function FilmCard({ film, className = '', admin, onPlay, onEdit, override
   film: Film; className?: string; admin: boolean; onPlay: (film: Film) => void; onEdit: (film: Film) => void; overrideThumbnail?: string;
 }) {
   return <article className={`film ${className} ${admin ? 'can-edit' : ''}`} data-video-id={film.id}>
-    <button type="button" className="film-open" aria-label={`${film.title} 영상 열기`} onClick={() => onPlay(film)}>
+    <button type="button" className="film-open" aria-label={`${film.title} 영상 열기`} title={film.title} onClick={() => onPlay(film)}>
       {overrideThumbnail && film.type === 'direct' ? <SafeImage src={overrideThumbnail} alt={film.alt || film.title} /> : <FilmThumbnail film={film} />}
-      <span className="card-copy"><span className="play-icon" aria-hidden="true" /><span className="card-words"><span className="card-title" data-text={`videos.${film.id}.title`}>{film.title}</span><span className="card-meta"><span data-text={`videos.${film.id}.category`}>{film.category}</span>{film.category && film.year ? ' — ' : ''}<span data-text={`videos.${film.id}.year`}>{film.year}</span></span></span><span className="card-duration" data-text={`videos.${film.id}.duration`}>{film.duration}</span></span>
+      <span className="card-copy"><span className="play-icon" aria-hidden="true" /><span className="card-words"><span className="card-title" data-text={`videos.${film.id}.title`}>{cardTitle(film.title)}</span><span className="card-meta"><span data-text={`videos.${film.id}.category`}>{film.category}</span>{film.category && film.year ? ' — ' : ''}<span data-text={`videos.${film.id}.year`}>{film.year}</span></span></span><span className="card-duration" data-text={`videos.${film.id}.duration`}>{film.duration}</span></span>
     </button>
     {admin && <EditButton label={`${film.title} 영상`} onClick={() => onEdit(film)} />}
   </article>;

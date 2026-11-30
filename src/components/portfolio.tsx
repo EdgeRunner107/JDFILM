@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { PAGE_IDS, type Film, type PageId } from '@/lib/config-schema';
+import { PUBLIC_PAGE_IDS, type Film, type PageId } from '@/lib/config-schema';
 import { useSite } from './site-provider';
 import { Editable, type TextEdit } from './editable';
 import { FilmCard, SafeImage } from './film-card';
@@ -23,7 +23,7 @@ function PortfolioContent() {
   const editing = admin && !loading && source === 'database' && previewKind !== 'import';
   useEffect(() => { setEditor(current => current?.type === 'login' ? current : null); }, [admin, editorEpoch]);
   useEffect(() => {
-    const route = () => { const value = location.hash.slice(1); setPage(PAGE_IDS.includes(value as PageId) ? value as PageId : 'work'); setPlaying(null); window.scrollTo(0, 0); };
+    const route = () => { const value = location.hash.slice(1); const valid = PUBLIC_PAGE_IDS.some(id => id === value); if (value && !valid) history.replaceState(null, '', `${location.pathname}${location.search}#work`); setPage(valid ? value as PageId : 'work'); setPlaying(null); window.scrollTo(0, 0); };
     route(); window.addEventListener('hashchange', route); return () => window.removeEventListener('hashchange', route);
   }, []);
   useEffect(() => { document.title = config.site.title; }, [config.site.title]);

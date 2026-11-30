@@ -38,15 +38,6 @@
       "newTab": false
     },
     {
-      "id": "nav-reel",
-      "label": "REEL",
-      "type": "internal",
-      "target": "reel",
-      "order": 2,
-      "visible": true,
-      "newTab": false
-    },
-    {
       "id": "nav-contact",
       "label": "CONTACT",
       "type": "internal",

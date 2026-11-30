@@ -23,7 +23,19 @@ export async function uploadAsset(file: File): Promise<UploadedAsset> {
   const path = `${data.user.id}/${crypto.randomUUID()}.${ext}`;
   const { error } = await client.storage.from(ASSET_BUCKET).upload(path, file, { upsert: false, contentType: file.type, cacheControl: '31536000' });
   if (error) throw new ConfigError('이미지 업로드 실패: Storage의 jdfilm-assets 버킷과 관리자 정책을 확인하세요. 기존 이미지와 설정은 유지됩니다.');
-  return { path, url: client.storage.from(ASSET_BUCKET).getPublicUrl(path).data.publicUrl };
+  const url = client.storage.from(ASSET_BUCKET).getPublicUrl(path).data.publicUrl;
+  // getPublicUrl constructs a URL; it does not check bucket visibility. Verify
+  // an unauthenticated read before offering this address for the config save.
+  try {
+    const response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    await response.body?.cancel();
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new Error('Public image unavailable');
+  } catch {
+    // This unique file has not been returned to any editor or saved to config.
+    await client.storage.from(ASSET_BUCKET).remove([path]).catch(() => {});
+    throw new ConfigError('이미지를 업로드했지만 공개 주소로 조회하지 못했습니다. jdfilm-assets의 Public 설정·연결을 확인하세요. 기존 이미지와 설정은 유지됩니다.');
+  }
+  return { path, url };
 }
 // Only newly uploaded files belonging to this editor can be removed. Read the
 // current DB first; ambiguous saves / failed reads deliberately retain files.
