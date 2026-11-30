@@ -30,9 +30,14 @@ test('photo references include source/display URLs paths sizes and crop and reje
   assert.deepEqual(parseConfig(JSON.parse(exportConfig(c))).pages.about,c.pages.about);
   c.pages.about.images[0].crop.x=2;assert.equal(configSchema.safeParse(c).success,false);c.pages.about.images[0].crop.x=.5;c.pages.about.images[0].display!.width=900;assert.equal(configSchema.safeParse(c).success,false);
 });
-test('featured image identity survives reorder, preserves all images and never creates empty placeholder slots',()=>{
+test('saved array order wins over legacy featured metadata without duplicate placeholders',()=>{
   const c=parseConfig(sample),photo=(id:string)=>({id,url:`https://example.test/${id}.png`,alt:'',caption:'',original:null,display:null,crop:{x:.5,y:.5,zoom:1}});
-  c.pages.about.images=[photo('a'),photo('b'),photo('c')];assert.deepEqual(orderedAboutImages([...c.pages.about.images].reverse(),'b').map(x=>x.id),['b','c','a']);assert.deepEqual(orderedAboutImages([],null),[]);
+  c.pages.about.images=[photo('a'),photo('b'),photo('c')];assert.deepEqual(orderedAboutImages([...c.pages.about.images].reverse()).map(x=>x.id),['c','b','a']);assert.deepEqual(orderedAboutImages([]),[]);
+});
+test('gallery hint defaults preserve saved text, blank values and typography through JSON round trips',()=>{
+  const c=parseConfig(sample);assert.equal(c.pages.about.dragLabel,'DRAG TO EXPLORE ↔');assert.equal(c.pages.about.swipeLabel,'SWIPE TO EXPLORE ↔');
+  c.pages.about.dragLabel='가로로 드래그하세요 ↔';c.pages.about.swipeLabel='';c.typography.styles['pages.about.dragLabel']={font:'serif',desktop:18,mobile:12};
+  const next=parseConfig(JSON.parse(exportConfig(c)));assert.equal(next.pages.about.dragLabel,c.pages.about.dragLabel);assert.equal(next.pages.about.swipeLabel,'');assert.deepEqual(next.typography,c.typography);
 });
 test('metadata uses absolute verified HTTPS URLs, one absolute title and large Twitter image',()=>{
   const c=parseConfig(sample),m=buildMetadata(c);assert.deepEqual(m.title,{absolute:'JDFILM_Portfolio'});assert.equal(String(m.metadataBase),new URL(SITE_URL).href);assert.equal(m.openGraph?.url,SITE_URL);assert.equal(m.openGraph?.title,SITE_TITLE);assert.equal((m.twitter as {card:string}).card,'summary_large_image');assert.ok(JSON.stringify(m).includes(`${SITE_URL}/assets/jdfilm-share.png`));assert.ok(!JSON.stringify(m).includes('localhost'));assert.ok(!JSON.stringify(m).includes('FRAME — Film Portfolio'));

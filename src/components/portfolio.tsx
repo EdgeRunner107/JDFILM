@@ -66,10 +66,12 @@ function PortfolioContent() {
         {editing && <div className="add-section"><button className="admin-button" onClick={() => setEditor({ type: 'section' })}>+ 영상 섹션 추가</button></div>}
       </> : page === 'about' ? <AboutPage admin={editing} onTextEdit={textEdit} onImagesEdit={(imageId,addPhoto) => setEditor({ type: 'images', imageId,addPhoto })}/> : <section className="content-page">
         {editText(`${page.toUpperCase()} 제목`, ['pages', page, 'title'], current.title, <h1>{current.title}</h1>)}
+        <div className={page === 'contact' ? 'contact-body' : undefined}>
         {(current.description || editing) && editText(`${page.toUpperCase()} 설명`, ['pages', page, 'description'], current.description, <p className="page-description">{current.description || '설명을 입력하세요.'}</p>, true)}
         {page === 'reel' && (() => { const f = visible(config.pages.reel.videoId); return f ? <FilmCard film={f} admin={editing} className="reel-card" onPlay={setPlaying} onEdit={editVideo} overrideThumbnail={config.pages.reel.thumbnail} /> : null; })()}
         {page === 'contact' && <div className="contact-links">{config.pages.contact.email && editText('이메일 표시', ['pages', 'contact', 'email'], config.pages.contact.email, <a href={`mailto:${config.pages.contact.email}`}>{config.pages.contact.email}</a>)}{config.pages.contact.phone && editText('연락처 표시', ['pages', 'contact', 'phone'], config.pages.contact.phone, <a href={`tel:${config.pages.contact.phone.replace(/[^+\d]/g, '')}`}>{config.pages.contact.phone}</a>)}{config.pages.contact.links.map((l, i) => <Editable key={l.id} admin={editing} label="연락 링크 문구" path={['pages','contact','links',i,'label']} value={l.label} onEdit={textEdit}><a href={l.url} target={l.newTab ? '_blank' : undefined} rel={l.newTab ? 'noopener noreferrer' : undefined}>{l.label}</a></Editable>)}</div>}
         {editing && <button className="admin-button page-edit" onClick={() => setEditor({ type: 'page', pageId: page })}>{page === 'reel' ? '쇼릴 연결 편집' : '연락처 · 링크 편집'}</button>}
+        </div>
       </section>}
     </main>
     <footer className="site-footer">{!admin && <button className="login-trigger" disabled={!ready} onClick={() => setEditor({ type: 'login' })}>관리자 로그인</button>}{!admin && signedIn && <button className="login-trigger" disabled={saving} onClick={async () => { try { await logout(); } catch (e) { setError(e); } }}>로그아웃</button>}{admin && <p>Supabase DB 공통 설정</p>}</footer>

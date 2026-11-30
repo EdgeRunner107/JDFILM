@@ -19,7 +19,7 @@ if (!process.env.TEST_BASE_URL) {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(base)).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 200)); }
   if (!ready) { ownedServer.kill(); throw new Error('Build and start failed:\n' + log); }
 }
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true, ...(process.env.BROWSER_SUITE === 'about' ? {ignoreDefaultArgs:['--hide-scrollbars']} : {}) });
 const initial = JSON.parse(await readFile('tests/fixtures/sample-site-config.json', 'utf8'));
 const projectDefault = JSON.parse(await readFile('src/data/site-config.json', 'utf8'));
 const adminId = '11111111-1111-4111-8111-111111111111', viewerId = '22222222-2222-4222-8222-222222222222';

@@ -10,7 +10,10 @@ export function AboutPage({admin,onTextEdit,onImagesEdit}:{admin:boolean;onTextE
     <div className="about-heading">{text('ABOUT 제목','title',about.title,<h1 id="about-title">{about.title}</h1>)}{text('ABOUT 우측 소개','subtitle',about.subtitle,<p>{about.subtitle}</p>)}</div>
     {admin&&<div className="about-tools"><button className="admin-button" onClick={()=>onImagesEdit()}>콜라주 편집</button><button className="admin-button" onClick={()=>onImagesEdit(undefined,true)}>사진 추가</button></div>}
     <div className="about-body">
-    <AboutCollage images={about.images} featuredId={about.featuredImageId} admin={admin} onEdit={id=>onImagesEdit(id)}/>
+    <AboutCollage images={about.images} admin={admin} onEdit={id=>onImagesEdit(id)} guidance={<>
+      <div className="gallery-desktop-hint">{text('ABOUT 드래그 안내','dragLabel',about.dragLabel,<p>{about.dragLabel}</p>)}</div>
+      <div className="gallery-mobile-hint">{text('ABOUT 스와이프 안내','swipeLabel',about.swipeLabel,<p>{about.swipeLabel}</p>)}</div>
+    </>}/>
     <div className="about-introduction">
       {text('ABOUT 소개 위 문구','eyebrow',about.eyebrow,<p className="about-eyebrow">{about.eyebrow}</p>)}
       {(about.description||admin)&&text('ABOUT 소개 제목','description',about.description,<h2 className="about-intro-title">{about.description}</h2>,true)}

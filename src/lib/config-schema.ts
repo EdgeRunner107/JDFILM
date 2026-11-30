@@ -75,7 +75,7 @@ const currentConfigSchema = z.object({
   navigation: z.array(navigation).max(30),
   pages: z.object({
     work: z.object({ title: text, description: text, introLeft: text, introRight: text, grid: z.object({ visible: z.boolean(), featured: id.nullable(), small: z.array(id.nullable()).length(4) }).strict() }).strict(),
-    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(100), featuredImageId: id.nullable(), subtitle: text, eyebrow: text, areas: z.array(z.object({ id, label:text }).strict()).max(20), contactLabel: text, footerLeft: text, footerRight: text }).strict(),
+    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(100), featuredImageId: id.nullable(), subtitle: text, eyebrow: text, areas: z.array(z.object({ id, label:text }).strict()).max(20), contactLabel: text, footerLeft: text, footerRight: text, dragLabel:text.default('DRAG TO EXPLORE ↔'), swipeLabel:text.default('SWIPE TO EXPLORE ↔') }).strict(),
     reel: z.object({ title: text, description: text, videoId: id.nullable(), thumbnail: imageUrl }).strict(),
     contact: z.object({ title: text, description: text, email: z.union([z.literal(''), z.email('이메일 형식을 확인하세요.')]), phone: z.string().regex(/^[+\d\s().-]*$/, '전화번호 형식을 확인하세요.'), links: z.array(z.object({ id, label: title, url: z.string().refine(isHttpUrl, 'HTTP(S) URL을 입력하세요.'), newTab: z.boolean() }).strict()).max(30) }).strict(),
   }).strict(),

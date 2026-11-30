@@ -39,7 +39,8 @@ export async function fetchOriginal(image:AboutImage):Promise<File> {
   if(!ext)throw new Error('원본 사진 형식을 확인하세요. PNG/JPEG/WebP 파일을 업로드할 수 있습니다.');
   return new File([blob],`original.${ext}`,{type:blob.type});
 }
-export function orderedAboutImages(images:AboutImage[],featuredId:string|null) {
-  const valid=images.filter(x=>x.url);const featured=valid.find(x=>x.id===featuredId)??valid[0];
-  return featured?[featured,...valid.filter(x=>x.id!==featured.id)]:[];
+export function orderedAboutImages(images:AboutImage[]) {
+  // The saved array is the gallery order: top/bottom, then the next column.
+  // Keep the legacy featuredImageId in JSON without overriding this order.
+  return images.filter(image=>image.url);
 }
