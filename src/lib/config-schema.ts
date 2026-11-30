@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CARD_TITLE_SIZE } from './card-title';
+import { aboutSamples } from './about-samples';
 import { SITE_TITLE, SITE_URL, SITE_DESCRIPTION, SHARE_IMAGE } from './site-identity';
 
 export const PAGE_IDS = ['work', 'about', 'reel', 'contact'] as const;
@@ -65,7 +66,7 @@ const navigation = z.discriminatedUnion('type', [
   z.object({ id, label: title, type: z.literal('external'), target: z.string().refine(isHttpUrl, '외부 HTTP(S) URL을 입력하세요.'), order, visible: z.boolean(), newTab: z.boolean() }).strict(),
 ]);
 const currentConfigSchema = z.object({
-  schemaVersion: z.literal(4, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1~4를 사용하세요.' }),
+  schemaVersion: z.literal(5, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1~5를 사용하세요.' }),
   revision: z.number().int().nonnegative(), updatedAt: z.string().refine(v => Number.isFinite(Date.parse(v)), '저장 시각이 올바르지 않습니다.'),
   site: z.object({ title, brand: z.string().trim().min(1).max(100), brandPage: pageId, dragLabel: z.string().max(200), description: text, url: z.string().refine(v => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password && !u.port && !u.hash && !u.search && !['localhost','127.0.0.1','example.com'].includes(u.hostname) && !u.hostname.endsWith('.localhost'); } catch { return false; } }, '운영 HTTPS 주소를 입력하세요.'), shareImage: z.object({ url: imageUrl.refine(v => !v || v.startsWith('/assets/') || v.startsWith('https://'), '공유 이미지는 공개 HTTPS URL을 사용하세요.'), alt: z.string().max(300), width: z.number().int().positive().max(12000), height: z.number().int().positive().max(12000) }).strict() }).strict(),
   typography: z.object({ defaultFont: z.enum(FONT_IDS), styles: z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,240}$/), textStyleSchema) }).strict(),
@@ -97,14 +98,14 @@ const currentConfigSchema = z.object({
   c.sections.forEach((s, i) => { unique(s.videoIds, ['sections', i, 'videoIds']); s.videoIds.forEach((v, j) => ref(v, ['sections', i, 'videoIds', j])); });
 });
 
-// Pure read migration: never writes to Supabase. No sample content is merged.
+// Pure versioned read migration: never writes to Supabase. Existing photos always win.
 export function migrateConfig(value: unknown): unknown {
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!record(value)) return value;
   const c = structuredClone(value);
-  if (c.schemaVersion !== 1 && c.schemaVersion !== 2 && c.schemaVersion !== 3 && c.schemaVersion !== 4) return c;
+  if (c.schemaVersion !== 1 && c.schemaVersion !== 2 && c.schemaVersion !== 3 && c.schemaVersion !== 4 && c.schemaVersion !== 5) return c;
   const previousVersion = c.schemaVersion;
-  c.schemaVersion = 4;
+  c.schemaVersion = 5;
   if (record(c.site)) {
     if (previousVersion < 4) c.site.title = SITE_TITLE;
     if (!Object.hasOwn(c.site, 'description')) c.site.description = SITE_DESCRIPTION;
@@ -131,6 +132,12 @@ export function migrateConfig(value: unknown): unknown {
     const a = pages.about;
     const defaults = { subtitle:'VIDEOGRAPHER / KIM JAE DONG', eyebrow:'BEHIND THE FRAME', contactLabel:'CONTACT ↗', footerLeft:'JDFILM', footerRight:'FRAME BY FRAME.', areas:[{id:'fashion-beauty',label:'FASHION & BEAUTY'},{id:'brand-film',label:'BRAND FILM'},{id:'web-entertainment',label:'WEB ENTERTAINMENT'}] };
     for (const [key, value] of Object.entries(defaults)) if (!Object.hasOwn(a,key)) a[key] = value;
+    // Initialize only older empty documents once. A saved v5 empty array means
+    // the administrator deliberately removed photos; never refill it on reads.
+    if (previousVersion < 5 && Array.isArray(a.images) && a.images.length === 0 && !a.image) {
+      a.images = aboutSamples();
+      a.featuredImageId = 'sample-camera-operator';
+    }
     if (Array.isArray(a.images)) {
       for (const image of a.images) if (record(image)) {
         if (!Object.hasOwn(image,'original')) image.original = null;

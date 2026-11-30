@@ -80,7 +80,10 @@ export async function runExtensions(h) {
   pass('uploaded image with denied config save preserves previous public logo, recovery draft and uncertain files');
 
   await page.getByRole('link', { name: 'ABOUT', exact: true }).click(); await styled('ABOUT 소개 본문 편집', 'ABOUT 소개 본문', 'serif', 28, 19); await expect(page.locator('.about-intro-body')).toHaveCSS('font-size', '28px');
-  await page.getByRole('button', { name: '콜라주 편집', exact: true }).click(); const existing = state.config.pages.about.images.length;
+  await page.getByRole('button', { name: '콜라주 편집', exact: true }).click();
+  // Establish the original upload scenario after explicitly removing the new stock samples.
+  for(let i=state.config.pages.about.images.length-1;i>=0;i--)if(state.config.pages.about.images[i].url.startsWith('/assets/about-samples/'))await dialog().locator('.about-image-editor').nth(i).getByRole('button',{name:'이미지 삭제',exact:true}).click();
+  const existing = await dialog().locator('.about-image-editor').count();
   for (let i = existing; i < 3; i++) { await dialog().getByRole('button', { name: '사진 추가', exact: true }).click(); await dialog().getByLabel(`ABOUT 이미지 ${i+1} 업로드`, { exact: true }).setInputFiles(file); await dialog().getByRole('button', { name:'적용',exact:true }).click(); await expect(dialog()).toHaveCount(1); await expect(dialog().getByLabel(`ABOUT 이미지 ${i+1} URL`, { exact: true })).toHaveValue(/storage/); await dialog().getByLabel(`이미지 ${i+1} 설명`, { exact: true }).fill(`CAPTION ${i+1}`); }
   await dialog().getByLabel('이미지 2 설명 PC 크기', { exact: true }).fill('26'); await dialog().locator('.about-image-editor').nth(1).getByRole('button', { name: '대표 사진 지정', exact: true }).click(); await dialog().locator('.about-image-editor').nth(1).getByRole('button', { name: '위로', exact: true }).click();
   await dialog().getByRole('button', { name: '저장', exact: true }).click(); await expect(dialog()).toHaveCount(0); await expect(page.locator('.collage-featured figcaption')).toHaveText('CAPTION 2'); await expect(page.locator('.collage-featured figcaption')).toHaveCSS('font-size', '26px'); assert.equal(state.config.pages.about.images.length, 3);
@@ -91,7 +94,7 @@ export async function runExtensions(h) {
   await page.screenshot({ path: 'test-results/extension/about-desktop.png', fullPage:true });
   const fresh = await browser.newContext({ viewport: { width:390,height:844 } }); await mock(fresh); const visitor = await fresh.newPage(); await visitor.goto(h.base); await expect(visitor.locator('.brand')).toHaveCSS('font-size','22px'); assert.equal(await visitor.locator(`[data-section-id="${fourth.id}"]`).count(),0); await expect(visitor.locator('.collection')).toHaveCount(3); await expect(visitor.locator('.admin-toolbar')).toHaveCount(0); await fresh.close();
   await page.getByRole('link', { name: 'WORK', exact:true }).click(); await page.screenshot({ path:'test-results/extension/work-desktop.png',fullPage:true }); await page.setViewportSize({width:390,height:844}); await page.screenshot({path:'test-results/extension/work-mobile.png',fullPage:true});
-  assert.ok(uploads.every(p => p.includes(`/jdfilm-assets/${adminId}/`))); assert.equal(state.config.schemaVersion,4);
-  pass('independent visitor context persists settings, hides empty/hidden sections, v4 JSON and unique admin-owned Storage paths');
+  assert.ok(uploads.every(p => p.includes(`/jdfilm-assets/${adminId}/`))); assert.equal(state.config.schemaVersion,5);
+  pass('independent visitor context persists settings, hides empty/hidden sections, v5 JSON and unique admin-owned Storage paths');
   await writeFile('test-results/extension/storage-report.json',JSON.stringify({mode:'mock Auth/Data API/Storage; no live writes',uploads,deleted,thumbnailRequests:requests.length},null,2));
 }

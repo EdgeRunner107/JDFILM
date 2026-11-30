@@ -5,13 +5,14 @@ import{parseConfig,exportConfig}from'../src/lib/config-storage.ts';
 import{configSchema}from'../src/lib/config-schema.ts';
 import{cropRect,orderedAboutImages}from'../src/lib/about-images.ts';
 import{buildMetadata}from'../src/lib/site-metadata.ts';
+import {aboutSamples} from '../src/lib/about-samples.ts';
 import{SITE_TITLE,SITE_URL}from'../src/lib/site-identity.ts';
 import sample from'./fixtures/sample-site-config.json';
 import {metadataConfig} from'../src/lib/server-metadata.ts';
 
 test('v3 migration preserves existing ABOUT prose/photo IDs/order and gives legacy CSS crop + original compatibility',()=>{
   const old={...structuredClone(sample),schemaVersion:3,pages:{...structuredClone(sample.pages),about:{...sample.pages.about,description:'기존 소개 제목',body:'기존 본문',images:[{id:'photo-a',url:'https://example.test/a.png',alt:'원본',caption:'설명'}]}}};
-  const before=structuredClone(old),c=parseConfig(old);assert.deepEqual(old,before);assert.equal(c.schemaVersion,4);assert.equal(c.site.title,SITE_TITLE);assert.equal(c.site.brand,old.site.brand);assert.equal(c.pages.work.title,old.pages.work.title);assert.equal(c.pages.about.description,'기존 소개 제목');assert.equal(c.pages.about.body,'기존 본문');assert.equal(c.pages.about.images[0].id,'photo-a');assert.equal(c.pages.about.images[0].url,old.pages.about.images[0].url);assert.equal(c.pages.about.images[0].original,null);assert.deepEqual(c.pages.about.images[0].crop,{x:.5,y:.5,zoom:1});assert.equal(c.pages.about.featuredImageId,'photo-a');
+  const before=structuredClone(old),c=parseConfig(old);assert.deepEqual(old,before);assert.equal(c.schemaVersion,5);assert.equal(c.site.title,SITE_TITLE);assert.equal(c.site.brand,old.site.brand);assert.equal(c.pages.work.title,old.pages.work.title);assert.equal(c.pages.about.description,'기존 소개 제목');assert.equal(c.pages.about.body,'기존 본문');assert.equal(c.pages.about.images[0].id,'photo-a');assert.equal(c.pages.about.images[0].url,old.pages.about.images[0].url);assert.equal(c.pages.about.images[0].original,null);assert.deepEqual(c.pages.about.images[0].crop,{x:.5,y:.5,zoom:1});assert.equal(c.pages.about.featuredImageId,'photo-a');
   assert.deepEqual(parseConfig(JSON.parse(exportConfig(c))),c);
 });
 test('v4 custom sharing values and individual title sizes survive reads and exports',()=>{
@@ -45,4 +46,31 @@ test('server metadata reads fresh public config without session/write/cache acro
   process.env.NEXT_PUBLIC_SUPABASE_URL='https://metadata-test.supabase.co';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='public-test-only';
   globalThis.fetch=async(_input,init)=>{assert.equal(init?.method??'GET','GET');assert.equal(init?.cache,'no-store');reads++;return new Response(JSON.stringify([{id:'main',config:c,admin_user_id:null,revision:reads,updated_at:'2026-11-30T00:00:00Z'}]),{headers:{'content-type':'application/json'}});};
   try{assert.equal((await metadataConfig()).site.title,'JDFILM_Portfolio');c.site.title='새로 저장한 사이트 제목';c.site.description='새로 저장한 공유 설명';const updated=await metadataConfig();assert.equal(updated.site.title,c.site.title);assert.equal(updated.site.description,c.site.description);assert.equal(reads,2);}finally{globalThis.fetch=oldFetch;if(oldUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=oldUrl;if(oldKey===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=oldKey;}
+});
+
+
+test('v5 initializes only older empty ABOUT photos, preserves other content, and does not resurrect deleted samples',()=>{
+  const empty={...parseConfig(sample),schemaVersion:4};empty.pages.about.images=[];empty.pages.about.featuredImageId=null;
+  empty.typography.styles['pages.about.description']={font:'serif',desktop:35,mobile:29};
+  const before=structuredClone(empty),initialized=parseConfig(empty);
+  assert.deepEqual(empty,before);assert.equal(initialized.schemaVersion,5);assert.deepEqual(initialized.pages.about.images,aboutSamples());
+  assert.deepEqual(initialized.videos,empty.videos);assert.deepEqual(initialized.sections,empty.sections);assert.equal(initialized.pages.about.body,empty.pages.about.body);assert.deepEqual(initialized.typography,empty.typography);assert.deepEqual(initialized.site,empty.site);
+  initialized.pages.about.images=[];initialized.pages.about.featuredImageId=null;
+  assert.deepEqual(parseConfig(JSON.parse(exportConfig(initialized))).pages.about.images,[]);
+});
+test('existing uploaded photos always win; independent sample replacement survives repeated reads and JSON export',()=>{
+  const c=parseConfig(sample);
+  const uploaded={id:'user-photo',url:'https://example.test/upload.webp',alt:'직접 올린 사진',caption:'',original:null,display:null,crop:{x:.5,y:.5,zoom:1}};
+  c.pages.about.images=[uploaded];c.pages.about.featuredImageId=uploaded.id;
+  assert.deepEqual(parseConfig({...c,schemaVersion:4}).pages.about.images,[uploaded]);
+  c.pages.about.images=aboutSamples();c.pages.about.featuredImageId=c.pages.about.images[0].id;
+  const original=structuredClone(c.pages.about.images);c.pages.about.images[2]={...original[2],url:uploaded.url,alt:uploaded.alt};
+  const next=parseConfig(JSON.parse(exportConfig(c)));assert.deepEqual(next.pages.about.images[2],c.pages.about.images[2]);
+  assert.deepEqual(next.pages.about.images.filter((_,i)=>i!==2),original.filter((_,i)=>i!==2));
+  for(const url of['blob:temporary','file:///C:/photo.jpg','/assets/../secret','/assets/about-samples/x.webp?bad','javascript:alert(1)']){next.pages.about.images[0].url=url;assert.equal(configSchema.safeParse(next).success,false);}
+});
+test('all six local stock samples are genuine decodable images with stable independent IDs and documented sources',async()=>{
+  const sharp=(await import('sharp')).default,images=aboutSamples();assert.equal(new Set(images.map(x=>x.id)).size,6);
+  for(const image of images){const buffer=await readFile(`public${image.url}`),meta=await sharp(buffer).metadata();assert.equal(meta.format,'webp');assert.ok(Math.min(meta.width!,meta.height!)>=1200);assert.ok(buffer.length<5*1024*1024);assert.match(image.alt,/샘플/);}
+  const sources=await readFile('public/assets/about-samples/SOURCES.md','utf8');for(const image of images)assert.ok(sources.includes(image.url.split('/').pop()!));assert.ok(sources.includes('https://www.pexels.com/license/'));
 });

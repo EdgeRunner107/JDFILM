@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "revision": 2,
   "updatedAt": "2026-11-27T15:37:49.635Z",
   "site": {
@@ -89,8 +89,87 @@
       "body": "패션&뷰티 필름을 시작으로 바이럴, 광고, 웹 예능 등\n다양한 영상 분야에서 활동 중 입니다.",
       "image": "",
       "imageAlt": "",
-      "images": [],
-      "featuredImageId": null,
+      "images": [
+        {
+          "id": "sample-camera-operator",
+          "url": "/assets/about-samples/01-camera-operator.webp",
+          "alt": "샘플 사진: 촬영 현장의 카메라 오퍼레이터",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        },
+        {
+          "id": "sample-cinema-camera",
+          "url": "/assets/about-samples/02-cinema-camera.webp",
+          "alt": "샘플 사진: 시네마 카메라와 렌즈",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        },
+        {
+          "id": "sample-lit-set",
+          "url": "/assets/about-samples/03-lit-film-set.webp",
+          "alt": "샘플 사진: 조명과 인물이 있는 촬영 현장",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        },
+        {
+          "id": "sample-monitor",
+          "url": "/assets/about-samples/04-camera-monitor.webp",
+          "alt": "샘플 사진: 카메라 장비를 조작하는 모습",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        },
+        {
+          "id": "sample-coast",
+          "url": "/assets/about-samples/05-coastal-sunset.webp",
+          "alt": "샘플 사진: 노을이 비치는 영화적인 해안 풍경",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        },
+        {
+          "id": "sample-studio-team",
+          "url": "/assets/about-samples/06-studio-crew.webp",
+          "alt": "샘플 사진: 스튜디오 촬영팀과 조명 세팅",
+          "caption": "",
+          "original": null,
+          "display": null,
+          "crop": {
+            "x": 0.5,
+            "y": 0.5,
+            "zoom": 1
+          }
+        }
+      ],
+      "featuredImageId": "sample-camera-operator",
       "subtitle": "VIDEOGRAPHER / KIM JAE DONG",
       "eyebrow": "BEHIND THE FRAME",
       "areas": [

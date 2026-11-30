@@ -29,7 +29,7 @@ test('v1/v2 remove REEL navigation only and normalize old card sizes once while 
     'site.brand': { desktop: 30 },
   } } };
   const before = structuredClone(old), next = parseConfig(old);
-  assert.deepEqual(old, before); assert.equal(next.schemaVersion, 4);
+  assert.deepEqual(old, before); assert.equal(next.schemaVersion, 5);
   assert.deepEqual(next.videos['last-swell'].title, old.videos['last-swell'].title);
   assert.deepEqual(next.sections, old.sections); assert.deepEqual(next.pages.reel, old.pages.reel);
   assert.deepEqual(next.navigation, old.navigation.filter(n => n.target !== 'reel'));

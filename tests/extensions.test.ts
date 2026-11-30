@@ -9,14 +9,14 @@ import { validateImage } from '../src/lib/asset-storage.ts';
 test('v1 migration preserves content, hidden/null/empty values, unused films and legacy image', () => {
   const base = structuredClone(sample); const old = { ...base, pages: { ...base.pages, work: { ...base.pages.work, grid: { ...base.pages.work.grid, featured: null as string | null } } } }; old.pages.about.image = 'https://example.com/photo.png'; old.pages.about.imageAlt = '기존 사진'; old.sections[0].visible = false; old.pages.work.introRight = ''; old.videos['last-swell'].type = 'youtube'; old.videos['last-swell'].url = 'https://youtu.be/dQw4w9WgXcQ';
   const before = structuredClone(old), c = parseConfig(old);
-  assert.deepEqual(old, before); assert.equal(c.schemaVersion, 4); assert.equal(c.sections[0].visible, false); assert.equal(c.pages.work.grid.featured, null); assert.equal(c.pages.work.introRight, '');
+  assert.deepEqual(old, before); assert.equal(c.schemaVersion, 5); assert.equal(c.sections[0].visible, false); assert.equal(c.pages.work.grid.featured, null); assert.equal(c.pages.work.introRight, '');
   assert.deepEqual(c.sections, old.sections); assert.deepEqual(Object.keys(c.videos), Object.keys(old.videos));
   assert.deepEqual(c.pages.about.images, [{ id: 'legacy-about-image', url: old.pages.about.image, alt: old.pages.about.imageAlt, caption: '',original:null,display:null,crop:{x:0.5,y:0.5,zoom:1} }]);
   assert.equal(c.videos['last-swell'].thumbnailMode, 'auto'); assert.equal(c.videos['last-swell'].thumbnail, old.videos['last-swell'].thumbnail);
   assert.deepEqual(parseConfig(JSON.parse(exportConfig(c))), c);
 });
 test('missing fields are supplemented; explicit empty/false settings remain; malformed nested input reports validation', () => {
-  const c = parseConfig(sample); c.logo.url = ''; c.logo.visible = false; c.pages.about.images = [];
+  const c = parseConfig(sample); c.logo.url = ''; c.logo.visible = false; c.pages.about.images = []; c.pages.about.featuredImageId = null;
   assert.deepEqual(parseConfig(c), c);
   for (const malformed of [{ ...sample, pages: false }, { ...sample, pages: { ...sample.pages, about: true } }, { ...sample, typography: null }, { ...sample, videos: { invalid: null } }]) assert.equal(configSchema.safeParse(malformed).success, false);
 });
