@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { FONT_IDS, INITIAL_LOGO, configSchema } from '@/lib/config-schema';
+import { FONT_IDS, INITIAL_LOGO, configSchema, type SiteConfig } from '@/lib/config-schema';
 import { cloneConfig } from '@/lib/default-config';
 import { FONTS } from '@/lib/typography';
 import { useSite } from './site-provider';
