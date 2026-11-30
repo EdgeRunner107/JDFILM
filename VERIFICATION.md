@@ -31,6 +31,12 @@
 
 실제 관리자 로그인·운영 UPDATE·실제 Storage 업로드는 수행하지 않았습니다. 관리자는 ABOUT → 콜라주 편집/사진 편집 → 개별 파일·크롭·대체 설명·위로/아래로를 편집하고 **저장**한 뒤 DB 저장 완료를 확인하세요. 업로드 완료는 초안 상태입니다. 이후 로그아웃/새 브라우저로 확인하는 운영 절차가 남아 있습니다. **추가 Supabase 설정 없음.** 기존 테이블/Auth/버킷/정책/revision 검사를 그대로 사용합니다.
 
+## GitHub와 Vercel Preview
+
+구현 커밋 `5602c599d62d1804e14d3be2b4da29ce5bf8374c`를 작업 브랜치에 일반 push했고 원격 SHA 일치를 확인했습니다. GitHub Vercel 검사와 대시보드에서 최초 Preview 빌드 Ready를 확인했습니다. 실제 Preview 접속에서는 공개 Supabase 환경변수가 Production에만 있어 초기 설정 조회가 차단되는 문제가 드러났습니다. 프로젝트에서 이미 사용하고 실제 공개 조회로 검증한 `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 **Preview 전용 Config 변수**로 추가했습니다. 기존 Production 변수와 Supabase 데이터/정책은 변경하지 않았습니다. 이 검증 기록 커밋도 같은 자동 배포 경로로 반영합니다.
+
+브랜치 미리보기 주소는 https://jdfilm-git-fix-about-horizontal-2eed94-edgerunner107s-projects.vercel.app/#about 입니다. Vercel의 기존 Preview 인증 보호가 적용되어 계정 로그인이 필요하며 보호 설정은 유지합니다. `main`에는 병합하지 않았으므로 https://jdfilm-ten.vercel.app 의 Production 코드는 기존 상태입니다. 작업 브랜치를 검토한 뒤 main에 병합하면 Production 자동 배포 경로로 적용할 수 있습니다.
+
 ---
 
 # 이전 기록: ABOUT 420px 고정 콜라주·로컬 샘플 · 2026-11-30
