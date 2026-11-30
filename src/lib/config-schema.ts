@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CARD_TITLE_SIZE } from './card-title';
+import { SITE_TITLE, SITE_URL, SITE_DESCRIPTION, SHARE_IMAGE } from './site-identity';
 
 export const PAGE_IDS = ['work', 'about', 'reel', 'contact'] as const;
 export const PUBLIC_PAGE_IDS = ['work', 'about', 'contact'] as const;
@@ -37,7 +38,13 @@ export const textStyleSchema = z.object({
   mobile: z.number().finite().min(8).max(180).optional(),
 }).strict();
 export type TextStyle = z.infer<typeof textStyleSchema>;
-const aboutImage = z.object({ id, url: imageUrl, alt: z.string().max(300), caption: text }).strict();
+const assetRef = z.object({ url: imageUrl, path: z.string().max(1024).refine(v => !v.includes('..'), '잘못된 Storage 경로입니다.'), width: z.number().int().positive().max(40000), height: z.number().int().positive().max(40000), mime: z.enum(['image/png','image/jpeg','image/webp']) }).strict();
+export const cropSchema = z.object({ x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1), zoom: z.number().finite().min(1).max(4) }).strict();
+const aboutImage = z.object({ id, url: imageUrl, alt: z.string().max(300), caption: text, original: assetRef.nullable(), display: assetRef.nullable(), crop: cropSchema }).strict().superRefine((v, ctx) => {
+  if (v.display && (v.url !== v.display.url || v.display.width !== 1200 || v.display.height !== 1200)) ctx.addIssue({ code:'custom', path:['display'], message:'표시용 이미지 URL과 1200×1200 규격을 확인하세요.' });
+});
+export type AboutImage = z.infer<typeof aboutImage>;
+export type Crop = z.infer<typeof cropSchema>;
 export const INITIAL_LOGO = { url: '/assets/jd-studio.png', alt: 'JD STUDIO', visible: true, desktopHeight: 40, mobileHeight: 30 };
 
 export const videoSchema = z.object({
@@ -58,16 +65,16 @@ const navigation = z.discriminatedUnion('type', [
   z.object({ id, label: title, type: z.literal('external'), target: z.string().refine(isHttpUrl, '외부 HTTP(S) URL을 입력하세요.'), order, visible: z.boolean(), newTab: z.boolean() }).strict(),
 ]);
 const currentConfigSchema = z.object({
-  schemaVersion: z.literal(3, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1, 2 또는 3이어야 합니다.' }),
+  schemaVersion: z.literal(4, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1~4를 사용하세요.' }),
   revision: z.number().int().nonnegative(), updatedAt: z.string().refine(v => Number.isFinite(Date.parse(v)), '저장 시각이 올바르지 않습니다.'),
-  site: z.object({ title, brand: z.string().trim().min(1).max(100), brandPage: pageId, dragLabel: z.string().max(200) }).strict(),
+  site: z.object({ title, brand: z.string().trim().min(1).max(100), brandPage: pageId, dragLabel: z.string().max(200), description: text, url: z.string().refine(v => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password && !u.port && !u.hash && !u.search && !['localhost','127.0.0.1','example.com'].includes(u.hostname) && !u.hostname.endsWith('.localhost'); } catch { return false; } }, '운영 HTTPS 주소를 입력하세요.'), shareImage: z.object({ url: imageUrl.refine(v => !v || v.startsWith('/assets/') || v.startsWith('https://'), '공유 이미지는 공개 HTTPS URL을 사용하세요.'), alt: z.string().max(300), width: z.number().int().positive().max(12000), height: z.number().int().positive().max(12000) }).strict() }).strict(),
   typography: z.object({ defaultFont: z.enum(FONT_IDS), styles: z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,240}$/), textStyleSchema) }).strict(),
   logo: z.object({ url: imageUrl, alt: z.string().max(300), visible: z.boolean(), desktopHeight: z.number().finite().min(12).max(120), mobileHeight: z.number().finite().min(12).max(80) }).strict(),
   theme: z.object({ background: colorSchema, navigation: colorSchema, text: colorSchema, muted: colorSchema, accent: colorSchema, controls: colorSchema, modalBackground: colorSchema, modalText: colorSchema }).strict(),
   navigation: z.array(navigation).max(30),
   pages: z.object({
     work: z.object({ title: text, description: text, introLeft: text, introRight: text, grid: z.object({ visible: z.boolean(), featured: id.nullable(), small: z.array(id.nullable()).length(4) }).strict() }).strict(),
-    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(30) }).strict(),
+    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(100), featuredImageId: id.nullable(), subtitle: text, eyebrow: text, areas: z.array(z.object({ id, label:text }).strict()).max(20), contactLabel: text, footerLeft: text, footerRight: text }).strict(),
     reel: z.object({ title: text, description: text, videoId: id.nullable(), thumbnail: imageUrl }).strict(),
     contact: z.object({ title: text, description: text, email: z.union([z.literal(''), z.email('이메일 형식을 확인하세요.')]), phone: z.string().regex(/^[+\d\s().-]*$/, '전화번호 형식을 확인하세요.'), links: z.array(z.object({ id, label: title, url: z.string().refine(isHttpUrl, 'HTTP(S) URL을 입력하세요.'), newTab: z.boolean() }).strict()).max(30) }).strict(),
   }).strict(),
@@ -84,6 +91,8 @@ const currentConfigSchema = z.object({
   const unique = (values: string[], path: (string | number)[]) => { if (new Set(values).size !== values.length) issue(path, '중복 ID가 있습니다.'); };
   unique(c.navigation.map(n => n.id), ['navigation']); unique(c.sections.map(s => s.id), ['sections']);
   unique(c.pages.about.images.map(x => x.id), ['pages', 'about', 'images']);
+  unique(c.pages.about.areas.map(x => x.id), ['pages', 'about', 'areas']);
+  if (c.pages.about.featuredImageId !== null && !c.pages.about.images.some(x => x.id === c.pages.about.featuredImageId)) issue(['pages','about','featuredImageId'], '존재하는 사진을 대표 사진으로 선택하세요.');
   unique(c.pages.contact.links.map(x => x.id), ['pages', 'contact', 'links']);
   c.sections.forEach((s, i) => { unique(s.videoIds, ['sections', i, 'videoIds']); s.videoIds.forEach((v, j) => ref(v, ['sections', i, 'videoIds', j])); });
 });
@@ -93,9 +102,15 @@ export function migrateConfig(value: unknown): unknown {
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!record(value)) return value;
   const c = structuredClone(value);
-  if (c.schemaVersion !== 1 && c.schemaVersion !== 2 && c.schemaVersion !== 3) return c;
+  if (c.schemaVersion !== 1 && c.schemaVersion !== 2 && c.schemaVersion !== 3 && c.schemaVersion !== 4) return c;
   const previousVersion = c.schemaVersion;
-  c.schemaVersion = 3;
+  c.schemaVersion = 4;
+  if (record(c.site)) {
+    if (previousVersion < 4) c.site.title = SITE_TITLE;
+    if (!Object.hasOwn(c.site, 'description')) c.site.description = SITE_DESCRIPTION;
+    if (!Object.hasOwn(c.site, 'url')) c.site.url = SITE_URL;
+    if (!Object.hasOwn(c.site, 'shareImage')) c.site.shareImage = { ...SHARE_IMAGE };
+  }
   if (!Object.hasOwn(c, 'typography')) c.typography = { defaultFont: 'sans', styles: {} };
   // Versioned once per document, never per save/session. Fonts and other text
   // styles survive. Once saved as v3, future administrator sizes are preserved.
@@ -111,6 +126,19 @@ export function migrateConfig(value: unknown): unknown {
   const pages = record(c.pages) ? c.pages : {};
   if (record(pages.about) && !Object.hasOwn(pages.about, 'images')) {
     pages.about.images = pages.about.image ? [{ id: 'legacy-about-image', url: pages.about.image, alt: pages.about.imageAlt ?? '', caption: '' }] : [];
+  }
+  if (record(pages.about)) {
+    const a = pages.about;
+    const defaults = { subtitle:'VIDEOGRAPHER / KIM JAE DONG', eyebrow:'BEHIND THE FRAME', contactLabel:'CONTACT ↗', footerLeft:'JDFILM', footerRight:'FRAME BY FRAME.', areas:[{id:'fashion-beauty',label:'FASHION & BEAUTY'},{id:'brand-film',label:'BRAND FILM'},{id:'web-entertainment',label:'WEB ENTERTAINMENT'}] };
+    for (const [key, value] of Object.entries(defaults)) if (!Object.hasOwn(a,key)) a[key] = value;
+    if (Array.isArray(a.images)) {
+      for (const image of a.images) if (record(image)) {
+        if (!Object.hasOwn(image,'original')) image.original = null;
+        if (!Object.hasOwn(image,'display')) image.display = null;
+        if (!Object.hasOwn(image,'crop')) image.crop = {x:0.5,y:0.5,zoom:1};
+      }
+      if (!Object.hasOwn(a,'featuredImageId')) a.featuredImageId = (a.images.find(x => record(x) && !!x.url) as Record<string,unknown> | undefined)?.id ?? null;
+    }
   }
   if (record(pages.contact) && Array.isArray(pages.contact.links)) {
     const counts = new Map<string, number>();

@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { runExtensions } from './extension-scenarios.mjs';
 import { runCardUpdates } from './card-update-scenarios.mjs';
+import { runAbout } from './about-scenarios.mjs';
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3100';
@@ -75,7 +76,12 @@ async function edit(button, label, value) { await page.getByRole('button', { nam
 async function importPreview(config) { await page.getByRole('button', { name: 'JSON 불러오기', exact: true }).click(); await dialog().getByLabel('설정 JSON 파일', { exact: true }).setInputFiles({ name: 'site-config.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(config)) }); await dialog().getByRole('button', { name: '페이지에서 미리보기', exact: true }).click(); }
 await mkdir('test-results/supabase', { recursive: true });
 try {
-  if (process.env.BROWSER_SUITE === 'card-update') {
+  if (process.env.BROWSER_SUITE === 'about') {
+    await mkdir('test-results/about', {recursive:true});
+    await runAbout({page,browser,context,mock,state,initial,origin,adminId,assert,expect,readFile,writeFile,pass,dialog,close,login,base,importPreview});
+    assert.deepEqual(errors,[]);assert.deepEqual(hydration,[]);
+    await writeFile('test-results/about/browser-report.json',JSON.stringify({mode:'mock Auth/Data API/Storage; no live writes',passed:checks.length,checks,errors,hydration},null,2));
+  } else if (process.env.BROWSER_SUITE === 'card-update') {
     await mkdir('test-results/card-update', { recursive: true });
     await runCardUpdates({ page, browser, context, mock, state, initial, origin, adminId, assert, expect, readFile, writeFile, pass, dialog, close, login, base, importPreview });
     assert.deepEqual(errors, []); assert.deepEqual(hydration, []);

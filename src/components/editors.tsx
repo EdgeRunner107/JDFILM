@@ -13,8 +13,10 @@ import { ExtendedEditor } from './extended-editors';
 import { TextStyleFields } from './text-style-fields';
 import { FONTS, textKey } from '@/lib/typography';
 import { useUploads } from './image-fields';
+import { AboutImagesEditor } from './about-images-editor';
+import { SiteSharingEditor } from './site-sharing-editor';
 
-export type EditorState = { type: 'login' } | { type: 'text'; edit: TextEdit } | { type: 'color' } | { type: 'grid' } | { type: 'list'; sectionId: string } | { type: 'video'; videoId: string } | { type: 'import' } | { type: 'page'; pageId: 'about' | 'reel' | 'contact' } | { type: 'logo' | 'images' | 'section' | 'font' };
+export type EditorState = { type: 'login' } | { type: 'text'; edit: TextEdit } | { type: 'color' } | { type: 'grid' } | { type: 'list'; sectionId: string } | { type: 'video'; videoId: string } | { type: 'import' } | { type: 'page'; pageId: 'about' | 'reel' | 'contact' } | { type: 'logo' | 'section' | 'font' | 'sharing' } | {type:'images';imageId?:string;addPhoto?:boolean};
 function updateAt(config: SiteConfig, path: TextPath, value: string): SiteConfig {
   const next = cloneConfig(config);
   let node: unknown = next;
@@ -28,7 +30,9 @@ function useDraftRecovery(draft: SiteConfig, dirty: boolean) {
 }
 export function Editors({ editor, onClose }: { editor: EditorState; onClose: () => void }) {
   switch (editor.type) {
-    case 'logo': case 'images': case 'section': case 'font': return <ExtendedEditor type={editor.type} onClose={onClose} />;
+    case 'logo': case 'section': case 'font': return <ExtendedEditor type={editor.type} onClose={onClose} />;
+    case 'images': return <AboutImagesEditor imageId={editor.imageId} addPhoto={editor.addPhoto} onClose={onClose}/>;
+    case 'sharing': return <SiteSharingEditor onClose={onClose}/>;
     case 'login': return <LoginEditor onClose={onClose} />;
     case 'text': return <TextEditor edit={editor.edit} onClose={onClose} />;
     case 'color': return <ColorEditor onClose={onClose} />;

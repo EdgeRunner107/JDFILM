@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3106';let server;
+try{
+  if(!process.env.TEST_BASE_URL){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3106'],{stdio:'ignore',windowsHide:true});let ready=false;for(let i=0;i<100;i++){try{if((await fetch(base)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,200));}if(!ready)throw new Error('Production metadata server did not start.');}
+  const checks=[];await mkdir('test-results/about',{recursive:true});
+  for(const ua of['Mozilla/5.0','facebookexternalhit/1.1','Twitterbot/1.0','kakaotalk-scrap/1.0']){
+    const response=await fetch(base,{headers:{'user-agent':ua},cache:'no-store'});assert.equal(response.status,200);const html=await response.text(),head=html.split('</head>')[0];
+    assert.match(head,/<title>JDFILM_Portfolio<\/title>/);assert.match(head,/property="og:title" content="JDFILM_Portfolio"/);assert.match(head,/name="twitter:title" content="JDFILM_Portfolio"/);assert.match(head,/property="og:type" content="website"/);assert.match(head,/property="og:url" content="https:\/\/jdfilm-ten.vercel.app\/?"/);assert.match(head,/property="og:image" content="https:\/\/jdfilm-ten.vercel.app\/assets\/jdfilm-share.png"/);assert.match(head,/property="og:image:width" content="1200"/);assert.match(head,/property="og:image:height" content="630"/);assert.match(head,/property="og:image:alt"/);assert.match(head,/name="twitter:card" content="summary_large_image"/);assert.match(head,/name="twitter:image" content="https:\/\/jdfilm-ten.vercel.app\/assets\/jdfilm-share.png"/);assert.ok(!head.includes('FRAME — Film Portfolio'));assert.ok(!head.includes('localhost'));assert.match(response.headers.get('cache-control')||'',/no-store/);checks.push(ua);console.log('PASS server head without JavaScript: '+ua);await writeFile(`test-results/about/metadata-${checks.length}.html`,html);
+  }
+  const image=await fetch(base+'/assets/jdfilm-share.png',{credentials:'omit'});assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/png/);const bytes=Buffer.from(await image.arrayBuffer());assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);console.log('PASS anonymous bundled 1200×630 PNG');await writeFile('test-results/about/metadata-report.json',JSON.stringify({serverHTML:true,initialHead:true,userAgents:checks,anonymousImage:true,realMetadataDBRead:true,realWrites:false},null,2));
+}finally{server?.kill();}

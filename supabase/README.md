@@ -1,5 +1,7 @@
 # 이미지 게시 설정
 
+현재 ABOUT v4 작업은 기존 `jdfilm-assets`와 정책을 재사용합니다. 운영 ABOUT에 저장된 이미지의 인증 없는 공개 PNG 응답(200)을 확인했습니다. **추가 Supabase 설정 없음.** 아래 초기 설정 안내/SQL은 새 설치나 실제로 구성이 빠진 경우에만 사용하며, 이미 동작하는 버킷·정책을 다시 만들지 마세요.
+
 코드는 브라우저 Supabase SDK와 기존 Auth 세션을 사용합니다. 버킷은 `jdfilm-assets` 하나입니다. 업로드 경로는 `<현재 관리자 UID>/<UUID>.png|jpg|webp`, config에는 `/storage/v1/object/public/jdfilm-assets/<경로>`의 영구 HTTP(S) URL이 들어갑니다. blob·로컬 경로·base64는 스키마가 거절합니다.
 
 이번 확인에서는 실제 DB revision 77/schemaVersion 2/영상 49개를 조회했습니다. 공개 SDK의 getBucket은 `Bucket not found`를 반환했고, config에 Storage URL로 게시된 이미지가 없었습니다. 버킷 메타데이터 조회에도 권한이 필요하므로 이 응답만으로 실제 버킷 부재를 단정하지 않습니다. 관리 권한과 실제 관리자 세션이 없어 원격 버킷·정책을 수정하거나 실제 업로드/삭제/UPDATE를 하지 않았습니다.

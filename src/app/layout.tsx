@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { SiteProvider } from '@/components/site-provider';
-import { DEFAULT_CONFIG } from '@/lib/default-config';
+import { metadataConfig } from '@/lib/server-metadata';
+import { buildMetadata } from '@/lib/site-metadata';
 import './globals.css';
 
-export const metadata: Metadata = { title: DEFAULT_CONFIG.site.title, description: 'FRAME — Film, music, fashion, culture, people. Cinematography portfolio.' };
+export const dynamic = 'force-dynamic';
+export async function generateMetadata(): Promise<Metadata> { return buildMetadata(await metadataConfig()); }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="ko"><body><SiteProvider>{children}</SiteProvider></body></html>;
 }

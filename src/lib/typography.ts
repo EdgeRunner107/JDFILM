@@ -13,6 +13,7 @@ export function textKey(c: SiteConfig, path: (string | number)[]): string {
   if (p[0] === 'navigation' && typeof p[1] === 'number') p[1] = c.navigation[p[1]].id;
   if (p[0] === 'sections' && typeof p[1] === 'number') p[1] = c.sections[p[1]].id;
   if (p[0] === 'pages' && p[1] === 'about' && p[2] === 'images' && typeof p[3] === 'number') p[3] = c.pages.about.images[p[3]].id;
+  if (p[0] === 'pages' && p[1] === 'about' && p[2] === 'areas' && typeof p[3] === 'number') p[3] = c.pages.about.areas[p[3]].id;
   if (p[0] === 'pages' && p[1] === 'contact' && p[2] === 'links' && typeof p[3] === 'number') p[3] = c.pages.contact.links[p[3]].id;
   return p.join('.');
 }

@@ -8,7 +8,8 @@ export async function validateImage(file: File): Promise<string> {
   const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const ext = b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71 ? 'png' : b[0] === 255 && b[1] === 216 && b[2] === 255 ? 'jpg' : String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP' ? 'webp' : '';
   const mime = ({ png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[ext];
-  if (!mime || file.type !== mime) throw new ConfigError('PNG, JPEG, WebP 이미지 파일만 사용할 수 있습니다.');
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (!mime || file.type !== mime || !(ext === 'jpg' ? extension === 'jpg' || extension === 'jpeg' : extension === ext)) throw new ConfigError('확장자·실제 형식·Content-Type이 일치하는 PNG, JPEG, WebP 파일을 사용하세요.');
   return ext;
 }
 export async function uploadAsset(file: File): Promise<UploadedAsset> {

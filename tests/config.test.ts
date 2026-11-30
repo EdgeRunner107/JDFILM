@@ -11,7 +11,7 @@ import { thumbnail } from '../src/lib/config-schema.ts';
 test('project default preserves the supplied 48-film configuration and placement', () => {
   assert.deepEqual(validateConfig(DEFAULT_CONFIG), []);
   assert.equal(DEFAULT_CONFIG.site.brand, '재이디필름'); assert.equal(DEFAULT_CONFIG.pages.work.title, 'JD FILM');
-  assert.equal(DEFAULT_CONFIG.site.title, 'FRAME — Film Portfolio'); assert.equal(DEFAULT_CONFIG.theme.background, '#031230');
+  assert.equal(DEFAULT_CONFIG.site.title, 'JDFILM_Portfolio'); assert.equal(DEFAULT_CONFIG.theme.background, '#031230');
   assert.equal(Object.keys(DEFAULT_CONFIG.videos).length, 48);
   assert.deepEqual(DEFAULT_CONFIG.sections.map(s => s.videoIds.length), [9, 23, 10]);
   assert.equal(DEFAULT_CONFIG.pages.work.grid.featured, 'last-swell');
