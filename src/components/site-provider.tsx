@@ -5,34 +5,37 @@ import { type SiteConfig } from '@/lib/config-schema';
 import { DEFAULT_CONFIG, cloneConfig } from '@/lib/default-config';
 import { ConfigError, loadConfig, saveConfig, type SettingsSnapshot } from '@/lib/config-storage';
 import { getSupabaseClient } from '@/lib/supabase-client';
+import { typographyCss } from '@/lib/typography';
 
 type Source = 'loading' | 'database' | 'empty' | 'invalid' | 'error';
 type SaveReview = { draft: SiteConfig; baseRevision: string; latest: SettingsSnapshot | null; checking: boolean; message: string };
 type State = {
   config: SiteConfig; effective: SiteConfig; ready: boolean; admin: boolean; signedIn: boolean; status: string;
-  source: Source; loadError: Error | null; authMessage: string; saving: boolean; loading: boolean;
-  snapshot: SettingsSnapshot | null; preview: SiteConfig | null; previewKind: 'import' | 'color' | null;
+  source: Source; loadError: Error | null; authMessage: string; saving: boolean; loading: boolean; resolved: boolean;
+  snapshot: SettingsSnapshot | null; preview: SiteConfig | null; previewKind: 'import' | 'color' | 'edit' | null;
   recoveryDraft: SiteConfig | null; setRecoveryDraft: (next: SiteConfig | null) => void; editorEpoch: number;
   review: SaveReview | null; checkLatest: () => Promise<void>; acceptLatest: () => void;
   commit: (next: SiteConfig) => Promise<boolean>;
   login: (email: string, password: string) => Promise<void>; logout: () => Promise<void>;
-  setPreview: (next: SiteConfig | null, kind?: 'import' | 'color') => void;
+  setPreview: (next: SiteConfig | null, kind?: 'import' | 'color' | 'edit') => void;
   reload: () => Promise<void>; reset: () => Promise<boolean>;
 };
 const Context = createContext<State | null>(null);
 export function SiteProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG), [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
   const [source, setSource] = useState<Source>('loading'), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState<Error | null>(null);
+  const [resolved, setResolved] = useState(false);
   const [userId, setUserId] = useState<string | null>(null), [authReady, setAuthReady] = useState(false), [authMessage, setAuthMessage] = useState('');
   const [status, setStatus] = useState('DB 설정을 불러오는 중…'), [saving, setSaving] = useState(false);
   const savingRef = useRef(false), mounted = useRef(false), snapshotRef = useRef<SettingsSnapshot | null>(null), userRef = useRef<string | null>(null);
   const readEpoch = useRef(0), [editorEpoch, setEditorEpoch] = useState(0);
-  const [preview, updatePreview] = useState<SiteConfig | null>(null), [previewKind, setPreviewKind] = useState<'import' | 'color' | null>(null);
+  const [preview, updatePreview] = useState<SiteConfig | null>(null), [previewKind, setPreviewKind] = useState<'import' | 'color' | 'edit' | null>(null);
   const [recoveryDraft, setRecoveryDraft] = useState<SiteConfig | null>(null), [review, setReview] = useState<SaveReview | null>(null);
   const reviewRef = useRef<SaveReview | null>(null);
-  const setPreview = useCallback((next: SiteConfig | null, kind: 'import' | 'color' = 'import') => { updatePreview(next); setPreviewKind(next ? kind : null); }, []);
+  const setPreview = useCallback((next: SiteConfig | null, kind: 'import' | 'color' | 'edit' = 'import') => { updatePreview(next); setPreviewKind(next ? kind : null); }, []);
   const applySnapshot = useCallback((next: SettingsSnapshot) => {
-    snapshotRef.current = next; setSnapshot(next); setConfig(next.config || cloneConfig(DEFAULT_CONFIG));
+    snapshotRef.current = next; setSnapshot(next);
+    if (next.kind === 'ready' && next.config !== null) { setConfig(next.config); setResolved(true); }
     setSource(next.kind === 'ready' ? 'database' : next.kind); setLoadError(null);
     setStatus(next.kind === 'ready' ? `DB 설정 조회 완료 · 버전 ${next.revision}` : next.kind === 'empty' ? 'DB 설정 미등록 · 프로젝트 기본 화면' : 'DB 설정 검증 실패 · 프로젝트 기본 화면');
   }, []);
@@ -129,6 +132,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   };
   const reset = () => commit(cloneConfig(DEFAULT_CONFIG));
   const visibleAuthMessage = authMessage || (authReady && userId && snapshot && userId !== snapshot.adminUserId ? '로그인한 계정은 지정된 관리자가 아닙니다. 편집 권한이 없습니다.' : '');
-  return <Context.Provider value={{ config, effective: preview || config, ready: !loading && authReady, admin, signedIn: !!userId, source, loadError, authMessage: visibleAuthMessage, saving, loading, snapshot, status, preview, previewKind, commit, login, logout, setPreview, reset, reload, review, checkLatest, acceptLatest, recoveryDraft, setRecoveryDraft, editorEpoch }}>{children}</Context.Provider>;
+  const theme = (preview ?? config).theme;
+  const rootTheme = `:root{${Object.entries(theme).map(([name, value]) => `--${name}:${value}`).join(';')}}`;
+  return <Context.Provider value={{ config, effective: preview ?? config, ready: !loading && authReady, admin, signedIn: !!userId, source, loadError, authMessage: visibleAuthMessage, saving, loading, resolved, snapshot, status, preview, previewKind, commit, login, logout, setPreview, reset, reload, review, checkLatest, acceptLatest, recoveryDraft, setRecoveryDraft, editorEpoch }}><style data-site-theme>{rootTheme + typographyCss(preview ?? config)}</style>{children}</Context.Provider>;
 }
 export function useSite() { const value = useContext(Context); if (!value) throw new Error('SiteProvider가 필요합니다.'); return value; }

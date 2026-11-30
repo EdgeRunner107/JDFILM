@@ -16,7 +16,7 @@ export function youtubeId(value: string): string | null {
     let result: string | null | undefined;
     if (u.hostname === 'youtu.be') result = /^\/([^/]+)\/?$/.exec(u.pathname)?.[1];
     else if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(u.hostname)) {
-      result = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed)\/([^/]+)\/?$/.exec(u.pathname)?.[1];
+      result = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed|live)\/([^/]+)\/?$/.exec(u.pathname)?.[1];
     }
     return result && /^[A-Za-z0-9_-]{11}$/.test(result) ? result : null;
   } catch { return null; }
@@ -28,11 +28,21 @@ export function isHttpUrl(value: string): boolean {
 const url = z.string().max(2048).refine(v => !v || isHttpUrl(v), 'HTTP(S) 주소를 입력하세요.');
 const imageUrl = z.string().max(2048).refine(v => !v || isHttpUrl(v) || (/^\/assets\/[A-Za-z0-9_./-]+$/.test(v) && !v.includes('..')), '이미지는 HTTP(S) 또는 /assets/ 경로를 사용하세요.');
 
+export const FONT_IDS = ['pretendard', 'noto-sans-kr', 'nanum-gothic', 'sans', 'serif'] as const;
+export const textStyleSchema = z.object({
+  font: z.enum(FONT_IDS).optional(),
+  desktop: z.number().finite().min(8).max(300).optional(),
+  mobile: z.number().finite().min(8).max(180).optional(),
+}).strict();
+export type TextStyle = z.infer<typeof textStyleSchema>;
+const aboutImage = z.object({ id, url: imageUrl, alt: z.string().max(300), caption: text }).strict();
+export const INITIAL_LOGO = { url: '/assets/jd-studio.png', alt: 'JD STUDIO', visible: true, desktopHeight: 40, mobileHeight: 30 };
+
 export const videoSchema = z.object({
   id, title, description: text, category: z.string().max(100),
   year: z.string().regex(/^(?:\d{4})?$/, '연도는 네 자리 숫자로 입력하세요.'),
   duration: z.string().max(30), thumbnail: imageUrl, alt: z.string().max(300),
-  type: z.enum(['youtube', 'direct']), url, visible: z.boolean(),
+  type: z.enum(['youtube', 'direct']), url, visible: z.boolean(), thumbnailMode: z.enum(['auto', 'manual']).optional(),
 }).strict().superRefine((v, ctx) => {
   if (!v.url) return;
   if (v.type === 'youtube' && !youtubeId(v.url)) ctx.addIssue({ code: 'custom', path: ['url'], message: '올바른 YouTube watch, 공유, Shorts 또는 embed 주소를 입력하세요.' });
@@ -45,17 +55,19 @@ const navigation = z.discriminatedUnion('type', [
   z.object({ id, label: title, type: z.literal('internal'), target: pageId, order, visible: z.boolean(), newTab: z.boolean() }).strict(),
   z.object({ id, label: title, type: z.literal('external'), target: z.string().refine(isHttpUrl, '외부 HTTP(S) URL을 입력하세요.'), order, visible: z.boolean(), newTab: z.boolean() }).strict(),
 ]);
-export const configSchema = z.object({
-  schemaVersion: z.literal(1, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1이어야 합니다.' }),
+const currentConfigSchema = z.object({
+  schemaVersion: z.literal(2, { error: '지원하지 않는 설정 버전입니다. schemaVersion은 1 또는 2이어야 합니다.' }),
   revision: z.number().int().nonnegative(), updatedAt: z.string().refine(v => Number.isFinite(Date.parse(v)), '저장 시각이 올바르지 않습니다.'),
   site: z.object({ title, brand: z.string().trim().min(1).max(100), brandPage: pageId, dragLabel: z.string().max(200) }).strict(),
+  typography: z.object({ defaultFont: z.enum(FONT_IDS), styles: z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,240}$/), textStyleSchema) }).strict(),
+  logo: z.object({ url: imageUrl, alt: z.string().max(300), visible: z.boolean(), desktopHeight: z.number().finite().min(12).max(120), mobileHeight: z.number().finite().min(12).max(80) }).strict(),
   theme: z.object({ background: colorSchema, navigation: colorSchema, text: colorSchema, muted: colorSchema, accent: colorSchema, controls: colorSchema, modalBackground: colorSchema, modalText: colorSchema }).strict(),
   navigation: z.array(navigation).max(30),
   pages: z.object({
     work: z.object({ title: text, description: text, introLeft: text, introRight: text, grid: z.object({ visible: z.boolean(), featured: id.nullable(), small: z.array(id.nullable()).length(4) }).strict() }).strict(),
-    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300) }).strict(),
+    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(30) }).strict(),
     reel: z.object({ title: text, description: text, videoId: id.nullable(), thumbnail: imageUrl }).strict(),
-    contact: z.object({ title: text, description: text, email: z.union([z.literal(''), z.email('이메일 형식을 확인하세요.')]), phone: z.string().regex(/^[+\d\s().-]*$/, '전화번호 형식을 확인하세요.'), links: z.array(z.object({ label: title, url: z.string().refine(isHttpUrl, 'HTTP(S) URL을 입력하세요.'), newTab: z.boolean() }).strict()).max(30) }).strict(),
+    contact: z.object({ title: text, description: text, email: z.union([z.literal(''), z.email('이메일 형식을 확인하세요.')]), phone: z.string().regex(/^[+\d\s().-]*$/, '전화번호 형식을 확인하세요.'), links: z.array(z.object({ id, label: title, url: z.string().refine(isHttpUrl, 'HTTP(S) URL을 입력하세요.'), newTab: z.boolean() }).strict()).max(30) }).strict(),
   }).strict(),
   videos: z.record(id, videoSchema).refine(v => Object.keys(v).length <= 500, '영상은 최대 500개입니다.'),
   sections: z.array(z.object({ id, title, order, visible: z.boolean(), videoIds: z.array(id).max(500) }).strict()).max(100),
@@ -69,10 +81,34 @@ export const configSchema = z.object({
   ref(c.pages.reel.videoId, ['pages', 'reel', 'videoId']);
   const unique = (values: string[], path: (string | number)[]) => { if (new Set(values).size !== values.length) issue(path, '중복 ID가 있습니다.'); };
   unique(c.navigation.map(n => n.id), ['navigation']); unique(c.sections.map(s => s.id), ['sections']);
+  unique(c.pages.about.images.map(x => x.id), ['pages', 'about', 'images']);
+  unique(c.pages.contact.links.map(x => x.id), ['pages', 'contact', 'links']);
   c.sections.forEach((s, i) => { unique(s.videoIds, ['sections', i, 'videoIds']); s.videoIds.forEach((v, j) => ref(v, ['sections', i, 'videoIds', j])); });
 });
 
-export type SiteConfig = z.infer<typeof configSchema>;
+// Pure read migration: never writes to Supabase. No sample content is merged.
+export function migrateConfig(value: unknown): unknown {
+  const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!record(value)) return value;
+  const c = structuredClone(value);
+  if (c.schemaVersion !== 1 && c.schemaVersion !== 2) return c;
+  c.schemaVersion = 2;
+  if (!Object.hasOwn(c, 'typography')) c.typography = { defaultFont: 'sans', styles: {} };
+  if (!Object.hasOwn(c, 'logo')) c.logo = { ...INITIAL_LOGO };
+  const pages = record(c.pages) ? c.pages : {};
+  if (record(pages.about) && !Object.hasOwn(pages.about, 'images')) {
+    pages.about.images = pages.about.image ? [{ id: 'legacy-about-image', url: pages.about.image, alt: pages.about.imageAlt ?? '', caption: '' }] : [];
+  }
+  if (record(pages.contact) && Array.isArray(pages.contact.links)) {
+    const counts = new Map<string, number>();
+    pages.contact.links.forEach(x => { if (record(x) && !Object.hasOwn(x, 'id')) { const base = stableId('link', `${x.url}|${x.label}`), count = counts.get(base) ?? 0; counts.set(base, count + 1); x.id = count ? `${base}-${count}` : base; } });
+  }
+  if (record(c.videos)) Object.values(c.videos).forEach(v => { if (record(v) && !Object.hasOwn(v, 'thumbnailMode')) v.thumbnailMode = v.type === 'youtube' ? 'auto' : 'manual'; });
+  return c;
+}
+function stableId(prefix: string, value: string): string { let hash = 2166136261; for (const char of value) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619); return `${prefix}-${(hash >>> 0).toString(16)}`; }
+export const configSchema = z.preprocess(migrateConfig, currentConfigSchema);
+export type SiteConfig = z.infer<typeof currentConfigSchema>;
 export type Film = z.infer<typeof videoSchema>;
 export type Section = SiteConfig['sections'][number];
 export type ConfigIssue = { path: string; message: string };
@@ -88,4 +124,8 @@ export function videoUses(c: SiteConfig, id: string): string[] {
   c.sections.forEach(s => { if (s.videoIds.includes(id)) uses.push(s.title); });
   return uses;
 }
-export function thumbnail(v: Film): string { return v.thumbnail || (youtubeId(v.url) ? `https://i.ytimg.com/vi/${youtubeId(v.url)}/hqdefault.jpg` : ''); }
+export function thumbnailCandidates(v: Film): string[] {
+  if (v.type === 'youtube' && v.thumbnailMode !== 'manual') { const id = youtubeId(v.url); return id ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault'].map(q => `https://i.ytimg.com/vi/${id}/${q}.jpg`) : []; }
+  return v.thumbnail ? [v.thumbnail] : [];
+}
+export function thumbnail(v: Film): string { return thumbnailCandidates(v)[0] || ''; }

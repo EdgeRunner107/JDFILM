@@ -3,7 +3,11 @@
 import { type ReactNode } from 'react';
 import { ConfigError, downloadJson } from '@/lib/config-storage';
 import { useSite } from './site-provider';
-import { type ConfigIssue, type Film, type SiteConfig, videoSchema } from '@/lib/config-schema';
+import { type ConfigIssue, type Film, type SiteConfig, type TextStyle, videoSchema } from '@/lib/config-schema';
+import { FilmThumbnail } from './film-card';
+import { TextStyleFields } from './text-style-fields';
+import { ImageFields, type useUploads } from './image-fields';
+import { FONTS } from '@/lib/typography';
 export function Field({ label, value, onChange, multiline = false, help, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean; help?: string; type?: string }) {
   return <label className="field"><span>{label}</span>{multiline ? <textarea aria-label={label} value={value} onChange={e => onChange(e.target.value)} rows={4} /> : <input aria-label={label} type={type} value={value} onChange={e => onChange(e.target.value)} />}{help && <small>{help}</small>}</label>;
 }
@@ -19,14 +23,16 @@ export function EditorFooter({ onClose, onSave, label = '저장', disabled = fal
   return <div className="editor-footer">{children}<button type="button" className="secondary" disabled={saving} onClick={onClose}>취소</button><button type="button" className="primary" disabled={disabled || saving} onClick={onSave}>{saving ? 'DB에 저장 중…' : label}</button></div>;
 }
 export function newFilm(): Film { return { id: `video-${crypto.randomUUID()}`, title: '', description: '', category: '', year: '', duration: '', thumbnail: '', alt: '', type: 'direct', url: '', visible: true }; }
-export function VideoFields({ video, onChange }: { video: Film; onChange: (value: Film) => void }) {
-  const set = (key: keyof Film, value: string | boolean) => onChange({ ...video, [key]: value });
+export function VideoFields({ video, onChange, styles, onStyle, uploads }: { video: Film; onChange: (value: Film) => void; styles: Record<string, TextStyle>; onStyle: (key: string, value: TextStyle) => void; uploads: ReturnType<typeof useUploads> }) {
+  const { effective } = useSite();
+  const set = (key: keyof Film, value: string | boolean) => onChange({ ...video, [key]: value, thumbnailMode: key === 'type' ? (value === 'youtube' ? 'auto' : 'manual') : video.type === 'youtube' ? 'auto' : video.thumbnailMode });
   return <>
     <p className="field-id">고유 ID: {video.id}</p><Field label="영상 제목" value={video.title} onChange={v => set('title', v)} /><Field label="영상 설명" value={video.description} onChange={v => set('description', v)} multiline />
     <div className="form-row"><Field label="분류" value={video.category} onChange={v => set('category', v)} /><Field label="제작 연도" value={video.year} onChange={v => set('year', v)} /><Field label="표시용 재생시간" value={video.duration} onChange={v => set('duration', v)} /></div>
     <label className="field"><span>영상 종류</span><select aria-label="영상 종류" value={video.type} onChange={e => set('type', e.target.value)}><option value="direct">직접 재생 영상 URL</option><option value="youtube">YouTube</option></select></label>
-    <Field label="영상 주소" value={video.url} onChange={v => set('url', v)} help="YouTube watch / 공유 / Shorts / embed, 또는 직접 재생 가능한 HTTP(S) 주소" />
-    <Field label="썸네일 주소" value={video.thumbnail} onChange={v => set('thumbnail', v)} help="비워 두면 YouTube 기본 썸네일을 사용합니다. 글자 없는 원본 이미지를 등록하세요." /><Field label="썸네일 대체 텍스트" value={video.alt} onChange={v => set('alt', v)} />
+    <Field label="영상 주소" value={video.url} onChange={v => set('url', v)} help="YouTube watch / 공유 / Shorts / embed / live, 또는 직접 재생 가능한 HTTP(S) 주소" />
+    {video.type === 'youtube' ? <div className="thumbnail-preview"><FilmThumbnail film={{ ...video, thumbnailMode: 'auto' }} /><span>현재 YouTube 주소의 자동 썸네일</span></div> : <ImageFields label="썸네일" url={video.thumbnail} alt={video.alt} onUrl={v => set('thumbnail', v)} onAlt={v => set('alt', v)} uploads={uploads} />}
+    {(['title', 'description', 'category', 'year', 'duration'] as const).map((field, i) => { const key = `videos.${video.id}.${field}`, label = ['영상 제목', '영상 설명', '분류', '제작 연도', '표시용 재생시간'][i]; return <details key={key}><summary>{label} 글자 스타일</summary><TextStyleFields value={styles[key] ?? {}} onChange={v => onStyle(key, v)} label={label} />{(['desktop','mobile'] as const).map(device => <p key={device} className={`text-sample ${device === 'mobile' ? 'mobile-sample' : ''}`} style={{ fontFamily: FONTS[styles[key]?.font ?? effective.typography.defaultFont].family, fontSize: styles[key]?.[device] }}>{device === 'desktop' ? 'PC' : '모바일'}: {video[field]}</p>)}</details>; })}
     <label className="check-field"><input type="checkbox" checked={video.visible} onChange={e => set('visible', e.target.checked)} />영상 표시</label>
   </>;
 }

@@ -1,6 +1,6 @@
 # JDFILM · FRAME 포트폴리오
 
-Next.js App Router + React + TypeScript 영상 포트폴리오입니다. 원본의 코발트 블루 기본 디자인, 큰 대표 영상 1개와 작은 영상 4개, 가로 목록 3개와 화면 내 관리자 편집을 유지합니다. 현재 배경색과 문구는 **DB에 저장된 설정을 우선**합니다.
+Next.js App Router + React + TypeScript 영상 포트폴리오입니다. 큰 대표 영상 1개와 작은 영상 4개, 기존 가로 목록과 화면 내 관리자 편집을 유지합니다. WORK의 영상 섹션은 동적으로 추가할 수 있습니다. 프로젝트 기본 콘텐츠는 사용자가 내보낸 `site-config (1).json`을 반영한 **재이디필름 / JD FILM / #031230**이며, 현재 화면은 항상 **DB 최신 설정을 우선**합니다.
 
 사이트 공통 설정은 **Supabase `public.jdfilm_site_settings`의 `id = main` 행**에서 읽습니다. 관리자는 Supabase Auth의 이메일·비밀번호로 로그인하고, 로그인한 사용자 ID와 행의 `admin_user_id`가 일치할 때만 편집할 수 있습니다. 최종 DB 수정 권한은 기존 RLS가 판단합니다. 이전 고정 비밀번호와 임시 sessionStorage 플래그는 더 이상 사용하지 않습니다.
 
@@ -47,13 +47,23 @@ select: id, config, admin_user_id, revision, updated_at
 ```
 
 - 정상 JSON: DB 설정을 공통 상태에 적용합니다. 기존 localStorage 설정은 읽거나 자동 이전하지 않습니다.
-- 조회 중: 로딩 안내와 기본 화면을 표시합니다. 아직 DB를 읽은 결과가 아니라는 점을 구분합니다.
-- `config = NULL`: 기본 화면을 표시하고 관리자에게 초기 등록이 필요하다고 안내합니다.
+- 최초 조회 중: `#031230` 배경의 단순 로딩 화면만 서버 렌더링합니다. 브랜드·제목·카드·푸터 등 실제 포트폴리오 DOM을 만들지 않습니다.
+- `config = NULL`: 포트폴리오 대신 초기 등록 안내와 관리자 로그인·등록 도구를 표시합니다.
 - `main` 행 없음: 테이블·행 준비 오류로 안내합니다. 프론트엔드에서 INSERT/UPSERT하지 않습니다.
 - 네트워크/권한/테이블 오류: 조회 실패로 표시하고 다시 조회할 수 있습니다. 설정 없음으로 취급하지 않습니다.
-- JSON 구조 불일치: 오류 경로를 표시하고 DB 원본을 보존합니다. 기본값으로 덮지 않습니다.
+- JSON 구조 불일치: 오류 경로와 재시도 방법을 표시하고 DB 원본을 보존합니다. 기본 포트폴리오로 대체하거나 DB를 덮지 않습니다.
 
-프로젝트의 `src/data/site-config.json`은 초기 등록 후보와 오류 시 기본 화면 용도로 남아 있습니다. 일반 방문자 접속이나 조회 실패는 DB에 어떤 설정도 저장하지 않습니다. DB에 저장된 사용자 색상·문구가 기본 시안과 다르면 그 DB 값을 표시합니다.
+프로젝트의 `src/data/site-config.json`은 초기 등록 후보와 초기 배경색의 기준입니다. 일반 방문자 접속이나 조회 실패는 DB에 어떤 설정도 저장하지 않습니다. 이미 한 번 정상 설정을 표시한 뒤 재조회에 실패하면 마지막으로 확인한 화면을 유지하고 오류를 안내합니다. DB에 저장된 사용자 색상·문구가 프로젝트 기본값과 다르면 그 DB 값을 표시합니다.
+
+### 2026-11-30 첨부 설정과 첫 화면 수정
+
+`site-config (1).json`의 전체 내용을 기본 JSON으로 복사했습니다. 영상 **48개**, YouTube **44개**, 섹션 연결 **9 / 23 / 10개**, 메인 슬롯 ID, 순서, 빈 문자열·null·false 및 미사용 데이터까지 유지합니다. 원본 영상 주소를 변경하지 않고 플레이어/썸네일 처리 시 YouTube ID를 추출합니다. 문서 제목은 `site.title`(`FRAME — Film Portfolio`), 화면 제목은 `pages.work.title`(`JD FILM`)로 서로 다릅니다.
+
+실제 Supabase `main` 행을 비교한 결과 DB 버전 **67**의 JSON이 첨부 파일과 완전히 같았습니다. 따라서 DB UPDATE, 권한·관리자·RLS 변경은 하지 않았습니다. 이후 관리자가 저장하면 여전히 그 DB 최신 값이 우선합니다.
+
+기존 깜박임은 `DEFAULT_CONFIG` 상태로 실제 포트폴리오를 먼저 SSR/렌더링하고 나중에 비동기 DB 응답으로 교체했기 때문입니다. 현재는 `resolved` 상태를 분리하여 공개 설정이 검증되기 전에는 `ConfigBootScreen`만 렌더링합니다. SSR은 유지하며 문서·메타데이터·로딩 셸을 제공합니다. 기존 브라우저 SDK 조회와 Auth 수명주기를 유지하기 위해 클라이언트 준비 분기를 사용했습니다. 가림막, 고정 지연, `suppressHydrationWarning`, SSR 비활성화는 사용하지 않습니다.
+
+전역 CSS 변수와 실제 포트폴리오를 같은 상태 갱신에서 적용합니다. 공개 설정 준비는 Auth 확인과 독립적이므로 인증이 늦어져도 사이트는 표시됩니다. 탭 이동·편집창·로그인으로 처음 로딩 화면을 반복하지 않습니다. 썸네일은 예약된 카드 크기 안에서 중립 배경을 보여 주고 개별 이미지가 로드되면 표시합니다. 이미지 URL이 바뀌면 이전 이미지를 재사용하지 않으며, 실패한 이미지는 해당 카드만 대체합니다. 모든 이미지나 플레이어 로드를 기다리지 않습니다.
 
 ## 관리자 로그인
 
@@ -70,7 +80,49 @@ select: id, config, admin_user_id, revision, updated_at
 
 브랜드, 메뉴 문구, 메인 제목·좌우 소개, 페이지 제목·설명, ABOUT 본문, 섹션 제목과 드래그 안내 옆의 **편집**으로 해당 항목을 수정합니다. 긴 문구는 줄바꿈을 유지합니다. 표시 이름을 바꿔도 내부 페이지·영상 ID는 유지합니다.
 
-**배경색**은 컬러 선택기·HEX 입력·미리보기·취소·저장을 지원합니다. **대표 영상 편집**은 큰 영상 1개와 작은 영상 4개를 연결하고 순서를 바꿉니다. ABOUT 프로필, REEL 쇼릴, CONTACT 이메일·연락처·외부 링크도 기존 버튼으로 편집합니다.
+**배경색**은 컬러 선택기·HEX 입력·미리보기·취소·저장을 지원합니다. **대표 영상 편집**은 큰 영상 1개와 작은 영상 4개를 연결하고 순서를 바꿉니다. ABOUT 이미지, REEL 쇼릴, CONTACT 이메일·연락처·외부 링크도 화면 안에서 편집합니다.
+
+## 영상·텍스트·이미지 편집 확장 (schemaVersion 2)
+
+- 대표 5개, 가로 목록, REEL, 플레이어는 모두 16:9입니다. 실제 동영상은 `object-fit: contain`으로 세로 영상도 자르지 않습니다. ABOUT 사진은 원본 비율을 사용합니다.
+- 각 문구의 **편집**에서 내용, 폰트, PC/모바일 px 크기를 정합니다. 미입력 크기는 기존 디자인을 유지합니다. PC 8–300px, 모바일 8–180px를 검증합니다. **전체 기본값으로 되돌리기**는 해당 문구의 폰트·크기 재정의를 지웁니다. **페이지에서 미리보기** 후 취소하면 내용과 스타일 모두 복원됩니다. 저장해야 DB에 적용됩니다.
+- 상단 **기본 폰트**는 개별 폰트가 없는 문구에 적용합니다. Pretendard·Noto Sans KR·나눔고딕은 `public/fonts/`의 실제 로컬 폰트를 사용합니다. 선택한 폰트만 브라우저에서 요청하며 기본 고딕·명조는 OS 폰트를 사용합니다. [라이선스 및 출처](public/fonts/README.md).
+- 영상 편집창에는 제목·설명·분류·연도·재생시간별 글자 스타일과 PC/모바일 미리보기가 있습니다. 플레이어 안내·원본 링크 문구도 WORK 관리자 버튼에서 편집합니다. URL·ID·대체 텍스트는 글자 스타일 대상이 아닙니다.
+- WORK 마지막의 **+ 영상 섹션 추가**로 새 목록을 만듭니다. 제목 옆 편집은 글자 스타일, **목록 편집**은 영상 연결·추가·해제·정렬·표시 및 섹션 위/아래 이동·삭제를 담당합니다. 변경 후 **목록 저장**을 누르세요. 섹션 삭제만 명시적 확인 후 즉시 DB 저장합니다. 다른 섹션과 영상 원본은 보존합니다. 빈/숨긴 목록은 방문자에게 표시하지 않습니다.
+- 브랜드 옆 **로고 편집**에서 업로드/URL 교체·대체 텍스트·표시·PC/모바일 높이(기본 40/30px)를 정합니다. **첨부 로고로 복원**은 투명 처리한 `public/assets/jd-studio.png`를 사용합니다. 원본은 `public/assets/originals/`에 별도 보존했습니다.
+- ABOUT **이미지 편집**에서 최대 30장까지 업로드/URL·설명·대체 텍스트·순서를 정합니다. 첫 유효 이미지가 대표이고 나머지는 갤러리입니다. 설명은 고유 이미지 ID로 글자 스타일을 저장하며 위치를 바꿔도 유지합니다. PC는 사진과 소개를 좌우, 모바일은 위아래로 표시합니다. 이미지가 없으면 텍스트 화면을 유지합니다.
+- YouTube는 주소 입력 즉시 자동 썸네일을 계산합니다. watch/공유/Shorts/embed/live와 추가 파라미터를 지원합니다. 자동 모드에서는 과거 수동/샘플 썸네일을 무시합니다. maxres → sd → hq → mq 순서로 최대 4개만 시도하고 HTTP 200인 120px 대체 이미지도 건너뜁니다. 같은 영상의 확인된 해상도를 재사용하며 URL 변경은 별도 이미지 인스턴스로 처리합니다. 실패하면 단색/재생 아이콘/안내를 표시합니다. iframe이나 API 키는 필요 없습니다.
+- 직접 재생 영상은 수동 썸네일 업로드/URL을 사용합니다. 비어 있으면 임의의 샘플을 넣지 않습니다. 과거 이미지 자산은 원본 HTML·보관본 및 기존 수동 설정에서 사용 가능하므로 삭제하지 않았습니다.
+
+### JSON 호환
+
+`config-schema.ts`의 순수 `migrateConfig` 함수가 v1 JSON을 메모리에서 v2로 읽습니다. 조회·마이그레이션은 DB에 쓰지 않습니다. 기존 문구·영상·순서·미사용 영상·빈 문자열·null·false는 보존합니다. 새 필드가 없을 때만 보완하고, 잘못된 명시 값은 오류로 안내합니다.
+
+```text
+typography.defaultFont
+typography.styles["site.brand" | "navigation.<id>.label" |
+  "pages.<page>.<field>" | "sections.<id>.title" |
+  "videos.<id>.<field>" | "pages.about.images.<id>.caption"]
+  = { font?, desktop?, mobile? }
+logo = { url, alt, visible, desktopHeight, mobileHeight }
+pages.about.images = [{ id, url, alt, caption }, ...]  // 배열 순서가 표시 순서
+pages.contact.links[].id  // 기존 링크에는 결정적 ID 부여
+videos.<id>.thumbnailMode = "auto" | "manual"
+```
+
+v1 `pages.about.image/imageAlt`는 `legacy-about-image` 항목으로 이전합니다. 원래 필드도 JSON에 보존하고, 이후 화면 편집은 `images`를 사용합니다. 기존 YouTube는 auto, 직접 영상은 manual로 읽습니다. 새 설정은 JSON 가져오기/내보내기에 모두 포함됩니다. 저장은 여전히 `config` 컬럼만 UPDATE하며 DB revision 필터와 저장 응답 검증을 유지합니다.
+
+### Supabase Storage 준비와 업로드
+
+**Storage SQL은 제공했지만 원격 적용하지 않았습니다.** 현재 환경에는 Supabase 관리 연결·DB 관리자 권한·실제 관리자 로그인 세션이 없습니다. 공개 클라이언트의 버킷 조회는 `Bucket not found`를 반환했으며, 공개 키로는 버킷 존재/정책 구성을 확정할 수 없습니다.
+
+1. 현재 설정 테이블이 있는 **같은 Supabase 프로젝트**의 SQL Editor에서 [supabase/storage.sql](supabase/storage.sql)을 실행합니다.
+2. `jdfilm-assets`가 Public이고 5MB, PNG/JPEG/WebP로 제한되는지 확인합니다. 기존 동일 이름 버킷은 덮어쓰지 않으므로 설정을 직접 확인하세요.
+3. SQL은 이 버킷에만 방문자 읽기와 `main.admin_user_id = auth.uid()` 관리자 쓰기 정책을 만듭니다. 다른 버킷·기존 설정 테이블·관리자 ID·RLS·트리거는 바꾸지 않습니다. 기존 Storage 정책 중 이 버킷에 광범위한 쓰기를 허용하는 정책이 있다면 별도 점검하세요.
+4. 사이트의 기존 관리자 계정으로 로그인해 이미지 편집에서 파일을 선택합니다. PNG/JPEG/WebP 실제 시그니처·MIME·5MB·디코딩·4천만 화소 한도를 확인한 후 `<UID>/<UUID>.<확장자>`로 업로드합니다. 업로드 중에는 편집창이 잠기고 실패하면 기존 URL과 공개 설정을 유지합니다.
+5. 업로드 완료 후 **저장**(영상 목록은 **목록 저장**)을 눌러야 Storage 공개 URL이 config에 적용됩니다. DB 응답의 revision 증가까지 확인해야 저장 완료로 표시합니다. URL 등록도 최종 저장은 동일합니다. blob·파일 경로·base64는 영구 JSON에서 거절합니다.
+
+취소된 편집의 **이번에 새로 업로드한 파일만** 최신 DB JSON에서 미사용인지 확인 후 정리합니다. 저장 성공 뒤 사용하지 않은 이번 업로드도 같은 방식으로 정리합니다. 저장 실패/결과 불확실, 세션 상실, 정리 조회 실패 시에는 안전하게 파일을 남깁니다. 기존 이미지나 다른 곳의 파일은 자동 삭제하지 않습니다. 나중에 미사용 파일을 정리하려면 최신 DB 및 보관 초안의 참조를 대조한 후 Storage에서 삭제하세요. 새 파일 교체 방식으로 캐시 충돌을 피하며 Secret/service_role 키나 별도 메타데이터 테이블은 사용하지 않습니다. [Supabase Storage 접근 제어](https://supabase.com/docs/guides/storage/security/access-control).
 
 영상 목록 편집:
 
@@ -157,6 +209,7 @@ Next.js 기본 배포 방식, Node.js 24.x, 저장소 루트와 빌드 명령은
 | `src/components/editor-fields.tsx` | 저장 중 버튼 상태, 오류·최신 DB/초안 검토 도구 |
 | `src/components/modal.tsx` | 저장 중 입력·닫기 잠금, 기존 포커스·스크롤 관리 |
 | `src/components/portfolio.tsx` | 로딩·미등록·오류 안내, 기존 브라우저 설정 이전 버튼, 관리자 UI 정리 |
+| `src/components/config-boot-screen.tsx` | 실제 포트폴리오와 분리된 최초 로딩·오류·초기 등록 화면 |
 | `src/lib/config-schema.ts`, `src/data/site-config.json` | 기존 스키마와 프로젝트 기본 JSON. 원본 데이터 유지 |
 | `.env.example` | 공개 변수 자리표시자만 포함. 실제 `.env.local`은 Git 제외 |
 | `tests/config.test.ts` | 실제 SDK를 모의 fetch에 연결한 조회·저장·오류 단위 테스트 |
@@ -173,6 +226,8 @@ npm.cmd test
 npm.cmd run build
 npm.cmd run test:browser
 npm.cmd run test:live
+npm.cmd run test:loading
+npm.cmd run test:extensions
 ```
 
 브라우저 테스트는 설치된 Microsoft Edge를 기본으로 사용합니다. Chrome이면 `$env:BROWSER_CHANNEL='chrome'`을 설정하세요. 빌드 후 테스트가 임시 프로덕션 서버를 띄우고 종료합니다. 기존 서버는 `TEST_BASE_URL`로 지정할 수 있습니다.
@@ -182,6 +237,6 @@ npm.cmd run test:live
 - `test:live`는 실제 Supabase와 서로 다른 브라우저 컨텍스트 2개에서 **공개 GET만** 수행합니다. 실제 관리자 로그인을 시험하지 않습니다.
 - 실제 관리자 로그인, 실제 UPDATE, 실제 RLS 차단·트리거 갱신은 운영 계정으로 추가 확인해야 합니다. 이를 완료했다고 보고하지 않습니다.
 
-현재 검증 결과는 단위 테스트 **18개**, 모의 API 브라우저 시나리오 **17개** 통과와 실제 공개 조회입니다.
+현재 검증 결과는 단위 테스트 **24개**, 모의 API 브라우저 시나리오 **17개**, 첫 화면 검증 **9개**, 기능 확장 브라우저 시나리오 **8개** 통과와 실제 공개 조회입니다. `test:extensions`는 실제 브라우저에서 Auth/Data API/Storage를 모의하여 업로드·저장·취소·권한 오류와 폰트·섹션·이미지·썸네일을 검증합니다. 실제 원격 관리자 쓰기나 Storage 정책 검증과는 다릅니다. `test:loading`은 지연 조회 전후의 `requestAnimationFrame` 상태 기록과 중간 PNG를 `test-results/initial-loading/`에 저장합니다. 정상·강력 새로고침, 기존 localStorage, 조회 실패/재시도, 모바일, 느린 Auth, 이후 DB 수정(빈 값·null·false 포함)을 확인합니다.
 
-자세한 결과는 `VERIFICATION.md`를 확인하세요. 원본 영상 주소가 비어 있던 샘플과 글자 없는 영역을 잘라 만든 13개 썸네일은 계속 교체할 수 있습니다. 새로 등록하는 영상은 YouTube 또는 직접 재생 HTTP(S) 주소를 사용하고, 텍스트 없는 원본 썸네일을 권장합니다.
+자세한 결과는 `VERIFICATION.md`를 확인하세요. 새 YouTube는 자동 썸네일, 직접 영상은 수동 업로드/URL을 사용합니다. 운영 DB에 자동 초기화·마이그레이션 쓰기를 하지 않습니다.

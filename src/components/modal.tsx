@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useId, type ReactNode } from 'react';
 import { useSite } from './site-provider';
-export function Modal({ title, onClose, children, className = '', dirty = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; dirty?: boolean }) {
-  const { saving } = useSite();
+export function Modal({ title, onClose, children, className = '', dirty = false, busy = false }: { title: ReactNode; onClose: () => void; children: ReactNode; className?: string; dirty?: boolean; busy?: boolean }) {
+  const { saving: dbSaving } = useSite(); const saving = dbSaving || busy;
   const ref = useRef<HTMLDialogElement>(null), onCloseRef = useRef(onClose), id = useId();
   onCloseRef.current = onClose;
   useEffect(() => {
