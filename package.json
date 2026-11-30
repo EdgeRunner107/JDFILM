@@ -15,6 +15,7 @@
     "test:extensions": "node tests/extensions-browser.mjs",
     "test:cards": "node tests/card-update-browser.mjs",
     "test:about": "node tests/about-browser.mjs",
+    "test:about-hints": "node tests/about-hints-browser.mjs",
     "test:metadata": "node tests/metadata.mjs"
   },
   "engines": {

@@ -11,8 +11,8 @@ export function AboutPage({admin,onTextEdit,onImagesEdit}:{admin:boolean;onTextE
     {admin&&<div className="about-tools"><button className="admin-button" onClick={()=>onImagesEdit()}>콜라주 편집</button><button className="admin-button" onClick={()=>onImagesEdit(undefined,true)}>사진 추가</button></div>}
     <div className="about-body">
     <AboutCollage images={about.images} admin={admin} onEdit={id=>onImagesEdit(id)} guidance={<>
-      <div className="gallery-desktop-hint">{text('ABOUT 드래그 안내','dragLabel',about.dragLabel,<p>{about.dragLabel}</p>)}</div>
-      <div className="gallery-mobile-hint">{text('ABOUT 스와이프 안내','swipeLabel',about.swipeLabel,<p>{about.swipeLabel}</p>)}</div>
+      <div className="gallery-desktop-hint">{text('ABOUT 드래그 안내','dragLabel',about.dragLabel,<p>{about.dragLabel}</p>,true)}</div>
+      <div className="gallery-mobile-hint">{text('ABOUT 스와이프 안내','swipeLabel',about.swipeLabel,<p>{about.swipeLabel}</p>,true)}</div>
     </>}/>
     <div className="about-introduction">
       {text('ABOUT 소개 위 문구','eyebrow',about.eyebrow,<p className="about-eyebrow">{about.eyebrow}</p>)}

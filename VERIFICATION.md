@@ -1,4 +1,32 @@
-# ABOUT 80% 2행 가로 갤러리·CONTACT 정렬 · 2026-11-30
+# ABOUT 안내 문구 스키마 오류 수정 · 2026-11-30
+
+## 실제 원인과 재현
+
+운영 `https://jdfilm-ten.vercel.app/#about`에서 `pages.about: Unrecognized keys: "dragLabel", "swipeLabel"` 오류를 실제 브라우저로 재현했습니다. 운영 DB 공개 GET은 revision **120**, updated_at **2026-11-30T14:49:39.559007+00:00**, schemaVersion **5**이며 `dragLabel=""`, `swipeLabel="SWIPE TO EXPLORE ↔"`, 기존 업로드 사진 **12장**을 포함합니다.
+
+두 필드는 이전 `5602c59` 커밋의 `fix/about-horizontal-gallery-contact`에 추가되었지만 Production의 `origin/main`은 아직 `8b58213`이었습니다. main의 `pages.about` strict 객체에는 두 필드가 없어 `createSettingsRepository.loadConfig → parseConfig → configSchema`에서 invalid로 분류되고 Provider/초기 화면에 오류가 표시되었습니다. 최신 브랜치 스키마로 같은 운영 JSON을 읽으면 ready/오류 없음이어서, 원본 JSON 손상이 아닌 Production 코드와 저장된 JSON의 불일치로 확정했습니다. 새 수정은 기존 80%/2행 갤러리와 CONTACT 정렬 변경도 보존한 상태로 main 배포 경로에 반영합니다.
+
+## 코드와 호환 처리
+
+- `src/lib/about-hints.ts`에 두 기본값을 한곳에서 정의했습니다. 공통 strict 스키마에 두 문자열 필드를 명시적으로 지원하고 누락 시에만 기본값을 적용합니다. 타입은 해당 스키마의 `z.infer`인 `SiteConfig`를 계속 사용합니다.
+- `migrateConfig`도 지원 버전 v1~v5의 누락 필드만 같은 기본값으로 보충합니다. schemaVersion은 기존 5를 유지하며, 원본 객체를 복제한 메모리 처리입니다. 기존 문자열·공백·한글·기호·줄바꿈·빈 문자열은 바꾸지 않습니다. null/숫자/불리언/배열/객체/길이 초과 값과 관계없는 unknown 키/잘못된 색상은 계속 거부합니다.
+- 프로젝트 초기 JSON에 두 필드를 추가했고, 편집기 미리보기 기본 안내도 같은 상수를 사용합니다. 공개 ABOUT 표시 값은 `about.dragLabel`/`about.swipeLabel`을 사용합니다. 텍스트 편집기에 여러 줄 입력을 연결해 저장된 줄바꿈을 편집 도중 잃지 않게 했습니다.
+- 서버의 `metadataConfig`, 클라이언트 Provider, 저장 직전과 반환 행 검증은 기존 공통 repository/parseConfig/configSchema를 사용합니다. 관리자 미리보기와 JSON 가져오기·내보내기도 같은 스키마를 사용하며 별도 로딩/저장 스키마나 중복 SiteConfig 타입은 없습니다. 기존 revision 필터·관리자 검증·저장 실패 초안·응답 검증 후 완료 표시를 유지합니다.
+- DB UPDATE/초기화·키 삭제·RLS/Storage/테이블 변경을 수행하지 않았습니다. **추가 Supabase 설정 없음.**
+
+## 실행한 검사
+
+- `npm run typecheck`, `npm test` **44개**, `npm run build` 통과.
+- 신규 `test:about-hints` **6개**: 두 필드가 있는 JSON의 PC/모바일 표시, 모의 관리자 로그인과 두 문구 편집·저장·새로고침, 실제 브라우저 다운로드 JSON 재가져오기/적용, 빈 문자열 유지, RLS 저장 거절 시 초안/공개 값 보존, 로그아웃/독립 방문자, 두 필드 없는 JSON의 메모리 기본값과 조회 시 쓰기 없음.
+- 단위 회귀: 지원 버전 1~5 × 두 필드/각 한 필드/누락 조합, `migrateConfig`와 `parseConfig`의 일치/입력 불변, 문자열·빈 문자열·스타일 JSON 왕복, 잘못된 형식과 unknown 키 거부, 실제 SDK의 GET→revision 조건 PATCH→응답→GET 경로를 모의했습니다.
+- 기존 `test:about` **15개**, `test:browser` **17개**, `test:loading` **9개**, `test:metadata` **5개** 통과. 80%/2행/가로 이동/개별 업로드·크롭/CONTACT 정렬, Auth·충돌·불확실 저장·실패 복구·YouTube/직접 video·첫 화면/메타데이터 회귀를 포함합니다. 처리되지 않은 JS/hydration 오류 없음.
+- 실제 운영 JSON을 읽는 로컬 프로덕션 앱(`http://127.0.0.1:3120`)의 1440/390px에서 오류 없음, 사진 12장, 갤러리/프레임 약 0.8, PC 빈 문구 유지, 모바일 저장 문구, CONTACT 중앙 그룹/왼쪽 정렬, 가로 넘침 없음을 확인했습니다. 모든 운영 요청은 GET만 수행했습니다. 실제 Supabase 관리자 로그인/운영 저장은 수행하지 않았으며 쓰기 흐름은 모의 검증입니다.
+
+증거: Git 제외 `test-results/about-schema/production-before.{png,json}`, `live-before.json`, `browser-report.json`, `hints-mock-state.json`, `local-report.json`, `local-about-*.png`, `local-contact-*.png`. 운영에 테스트 문구를 게시하지 않습니다. 운영 관리자 저장은 배포 후 실제 계정으로 본인 문구를 편집·저장한 뒤 새 접속/JSON 내보내기를 확인하는 절차가 남아 있습니다.
+
+---
+
+# 이전 기록: ABOUT 80% 2행 가로 갤러리·CONTACT 정렬 · 2026-11-30
 
 시작 커밋 `8b582135a557f7ba0646ee8e79706107f8dc16fd`, 깨끗한 `main`에서 `fix/about-horizontal-gallery-contact` 작업 브랜치를 만들었습니다. 아래의 과거 420px/3×3 보고서는 이전 작업 기록이며 이번 디자인으로 대체되었습니다. 현재 첨부에는 요청문만 있고 PC·모바일 시안 이미지 파일은 없으므로 이미지와 픽셀 단위 비교를 했다고 주장하지 않습니다.
 

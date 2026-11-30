@@ -3,6 +3,7 @@ import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {AboutImage} from '@/lib/config-schema';
 import {orderedAboutImages} from '@/lib/about-images';
 import {isAboutSample} from '@/lib/about-samples';
+import {ABOUT_HINT_DEFAULTS} from '@/lib/about-hints';
 import {SafeImage} from './film-card';
 
 export function AboutCollage({images,admin=false,onEdit,guidance}:{images:AboutImage[];admin?:boolean;onEdit?:(id:string)=>void;guidance?:ReactNode}) {
@@ -58,7 +59,7 @@ export function AboutCollage({images,admin=false,onEdit,guidance}:{images:AboutI
       </figure>)}
     </div>
     {overflow&&<div className="collage-controls">
-      <div className="collage-guidance">{guidance??<p><span className="gallery-desktop-hint">DRAG TO EXPLORE ↔</span><span className="gallery-mobile-hint">SWIPE TO EXPLORE ↔</span></p>}</div>
+      <div className="collage-guidance">{guidance??<p><span className="gallery-desktop-hint">{ABOUT_HINT_DEFAULTS.dragLabel}</span><span className="gallery-mobile-hint">{ABOUT_HINT_DEFAULTS.swipeLabel}</span></p>}</div>
       <div className="arrows"><button className="arrow" aria-label="이전 사진 열" aria-controls={trackId} disabled={!position.previous} onClick={()=>advance(-1)}>‹</button><button className="arrow" aria-label="다음 사진 열" aria-controls={trackId} disabled={!position.next} onClick={()=>advance(1)}>›</button></div>
     </div>}
   </div>;

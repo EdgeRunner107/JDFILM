@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CARD_TITLE_SIZE } from './card-title';
 import { aboutSamples } from './about-samples';
+import { ABOUT_HINT_DEFAULTS } from './about-hints';
 import { SITE_TITLE, SITE_URL, SITE_DESCRIPTION, SHARE_IMAGE } from './site-identity';
 
 export const PAGE_IDS = ['work', 'about', 'reel', 'contact'] as const;
@@ -75,7 +76,12 @@ const currentConfigSchema = z.object({
   navigation: z.array(navigation).max(30),
   pages: z.object({
     work: z.object({ title: text, description: text, introLeft: text, introRight: text, grid: z.object({ visible: z.boolean(), featured: id.nullable(), small: z.array(id.nullable()).length(4) }).strict() }).strict(),
-    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(100), featuredImageId: id.nullable(), subtitle: text, eyebrow: text, areas: z.array(z.object({ id, label:text }).strict()).max(20), contactLabel: text, footerLeft: text, footerRight: text, dragLabel:text.default('DRAG TO EXPLORE ↔'), swipeLabel:text.default('SWIPE TO EXPLORE ↔') }).strict(),
+    about: z.object({ title: text, description: text, body: text, image: imageUrl, imageAlt: z.string().max(300), images: z.array(aboutImage).max(100), featuredImageId: id.nullable(), subtitle: text, eyebrow: text, areas: z.array(z.object({ id, label:text }).strict()).max(20), contactLabel: text, footerLeft: text, footerRight: text,
+      // Shared by server/client reads, editor previews, pre-save validation,
+      // save responses and JSON import/export. Keep all other keys strict.
+      dragLabel: text.default(ABOUT_HINT_DEFAULTS.dragLabel),
+      swipeLabel: text.default(ABOUT_HINT_DEFAULTS.swipeLabel),
+    }).strict(),
     reel: z.object({ title: text, description: text, videoId: id.nullable(), thumbnail: imageUrl }).strict(),
     contact: z.object({ title: text, description: text, email: z.union([z.literal(''), z.email('이메일 형식을 확인하세요.')]), phone: z.string().regex(/^[+\d\s().-]*$/, '전화번호 형식을 확인하세요.'), links: z.array(z.object({ id, label: title, url: z.string().refine(isHttpUrl, 'HTTP(S) URL을 입력하세요.'), newTab: z.boolean() }).strict()).max(30) }).strict(),
   }).strict(),
@@ -130,7 +136,7 @@ export function migrateConfig(value: unknown): unknown {
   }
   if (record(pages.about)) {
     const a = pages.about;
-    const defaults = { subtitle:'VIDEOGRAPHER / KIM JAE DONG', eyebrow:'BEHIND THE FRAME', contactLabel:'CONTACT ↗', footerLeft:'JDFILM', footerRight:'FRAME BY FRAME.', areas:[{id:'fashion-beauty',label:'FASHION & BEAUTY'},{id:'brand-film',label:'BRAND FILM'},{id:'web-entertainment',label:'WEB ENTERTAINMENT'}] };
+    const defaults = { ...ABOUT_HINT_DEFAULTS, subtitle:'VIDEOGRAPHER / KIM JAE DONG', eyebrow:'BEHIND THE FRAME', contactLabel:'CONTACT ↗', footerLeft:'JDFILM', footerRight:'FRAME BY FRAME.', areas:[{id:'fashion-beauty',label:'FASHION & BEAUTY'},{id:'brand-film',label:'BRAND FILM'},{id:'web-entertainment',label:'WEB ENTERTAINMENT'}] };
     for (const [key, value] of Object.entries(defaults)) if (!Object.hasOwn(a,key)) a[key] = value;
     // Initialize only older empty documents once. A saved v5 empty array means
     // the administrator deliberately removed photos; never refill it on reads.
